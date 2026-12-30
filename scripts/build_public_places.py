@@ -16,6 +16,13 @@ Needs osmium, pyarrow, shapely, and two files made beforehand:
 The file of 2026-12-30 was made from the OpenStreetMap planet of 2026-12-21
 instead, without the few places drawn as relations.
 
+All of New England, for the database, needs the same two files for the six
+states and division_area.parquet (the Overture Maps town and state areas):
+
+    python scripts/build_public_places.py <folder> places.csv
+
+The CSV also has a row for each place in burlington.json, under its Overture id.
+
 The two sources are matched against each other, so the result is a database
 derived from OpenStreetMap and carries its license, the ODbL. Keep it out of
 burlington.json, and never copy names, addresses or locations from it into
@@ -23,6 +30,7 @@ Queer Era. Only facts about the place that the owner or visitors would want
 public are kept: no phone numbers, emails or opening hours.
 """
 import collections
+import csv
 import difflib
 import json
 import math
@@ -138,6 +146,8 @@ OSM = {
     "aeroway": {"aerodrome": "transit"},
 }
 UNNAMED = {"toilets": "Public restroom", "playground": "Playground"}
+NUMBERED = {"attraction", "camp_site", "pitch", "picnic_site", "garden"}
+TRADES = re.compile(r"\b(paint(ing|ers?)|plumbing|roofing|construction|landscap\w*|contract\w*|remodel\w*|renovations?|electrical|masonry|excavat\w*|carpentry|builders|handyman)\b", re.I)
 PRIVATE = {"no", "private", "residents", "customers_only"}
 STAFF = re.compile(r"\b(m\.?d|d\.?o|d\.?d\.?s|d\.?m\.?d|a\.?p\.?r\.?n|r\.?n|pa-?c?|ph\.?d|lcmhc|licsw|lmt|l\.?ac|psy\.?d|n\.?d|d\.?c)\b\.?\s*(-.*)?$", re.I)
 
@@ -160,6 +170,11 @@ def tidy(text):
     return re.sub(r"\s+", " ", text or "").strip()
 
 
+def town_name(text):
+    text = tidy(text)
+    return text.title() if text.isupper() or text.islower() else text
+
+
 def name_of(kind):
     if kind in KIND_NAMES:
         return KIND_NAMES[kind]
@@ -175,26 +190,85 @@ def key(name):
     plain = unicodedata.normalize("NFD", name.lower().replace("&", " and "))
     plain = "".join(c for c in plain if not unicodedata.combining(c))
     words = re.findall(r"[a-z0-9]+", re.sub(r"['’‘.]", "", plain))
-    return [w for w in words if w not in GENERIC] or words
+    return [w for w in words if w not in GENERIC] or words or [name.lower()]  # Names in other scripts stay whole.
 
 
 def meters(a, b):
-    return math.hypot((a["lon"] - b["lon"]) * 79400, (a["lat"] - b["lat"]) * 111200)
+    return math.hypot((a["lon"] - b["lon"]) * 111320 * math.cos(math.radians(a["lat"])), (a["lat"] - b["lat"]) * 111200)
 
 
-def same(a, b):
+def alike(a, b):
+    """Whether two records this close together (120 m) are one place under slightly different names."""
     far = meters(a, b)
-    if far > 250:
-        return False
-    x, y = a["key"], b["key"]
-    if x == y:
-        return True
     if far > 120:
         return False
+    x, y = a["key"], b["key"]
     short, long = sorted((x, y), key=len)
     if set(short) <= set(long) and (len(short) > 1 or len(short[0]) > 4 and far < 60):
         return True
-    return difflib.SequenceMatcher(None, " ".join(x), " ".join(y)).ratio() > 0.86
+    one, two = " ".join(x), " ".join(y)
+    # Cheap checks first: a big area has millions of pairs.
+    if 2 * min(len(one), len(two)) <= 0.86 * (len(one) + len(two)):
+        return False
+    match = difflib.SequenceMatcher(None, one, two)
+    return match.quick_ratio() > 0.86 and match.ratio() > 0.86
+
+
+class Known:
+    """The places kept so far, found by name or by nearness."""
+
+    def __init__(self):
+        self.names = collections.defaultdict(list)
+        self.cells = collections.defaultdict(list)
+
+    @staticmethod
+    def cell(place):
+        return int(place["lon"] / 0.0018), int(place["lat"] / 0.0011)
+
+    def add(self, place):
+        self.names[tuple(place["key"])].append(place)
+        self.cells[self.cell(place)].append(place)
+
+    def twin(self, place):
+        if place["unnamed"]:
+            return next((o for o in self.names[tuple(place["key"])] if o["name"] == place["name"] and meters(o, place) < 15), None)
+        found = next((o for o in self.names[tuple(place["key"])] if not o.get("unnamed") and meters(o, place) <= 250), None)
+        if found:
+            return found
+        x, y = self.cell(place)
+        return next((o for i in (-1, 0, 1) for j in (-1, 0, 1) for o in self.cells.get((x + i, y + j), ()) if not o.get("unnamed") and alike(o, place)), None)
+
+
+class Divisions:
+    """Which town and state a spot is in."""
+
+    def __init__(self):
+        rows = [r for r in pq.read_table(FOLDER / "division_area.parquet").to_pylist() if r["subtype"] in ("locality", "region")]
+        # Land before coastal waters, then the smallest area.
+        shapes = [(r, shapely.from_wkb(r["geometry"])) for r in rows]
+        shapes.sort(key=lambda pair: (pair[0]["class"] != "land", pair[1].area))
+        self.rows = [r for r, _ in shapes]
+        self.tree = shapely.STRtree([s for _, s in shapes])
+
+    def fill(self, places):
+        """Set the state, and the town where the record has no usable one. Places outside the six states are dropped."""
+        hits = collections.defaultdict(list)
+        for place, area in self.tree.query(shapely.points([(p["lon"], p["lat"]) for p in places]), predicate="intersects").T:
+            hits[int(place)].append(int(area))
+        for index, place in enumerate(places):
+            areas = [self.rows[a] for a in sorted(hits[index])]
+            state = next((a["region"][3:] for a in areas if a["subtype"] == "region"), None)
+            if not state:
+                continue
+            place["state"] = state
+            place["area"] = next((a["names"]["primary"] for a in areas if a["subtype"] == "locality"), "")
+        # Keep village names people use, such as Hyannis. A rare name is usually a typo, so the town's own name is used.
+        common = collections.Counter((p["town"], p.get("state")) for p in places)
+        for place in places:
+            if "state" in place:
+                if place["area"] and (not place["town"] or common[place["town"], place["state"]] < 10):
+                    place["town"] = place["area"]
+                yield place
 
 
 def inside(lon, lat):
@@ -210,6 +284,9 @@ def from_openstreetmap():
             continue
         _, kind, icon = found
         name = tidy(tags.get("name")) or UNNAMED.get(kind)
+        # Single campsites and stops on a trail are often just numbers or letters.
+        if kind in NUMBERED and re.fullmatch(r"\W*[A-Za-z]{0,2}\W*\d*\W*[A-Za-z]?", name or ""):
+            continue
         if not name or CONFIDENTIAL.search(name) or "shelter" in tags.get("social_facility", ""):
             continue
         spot = shape(feature["geometry"]).representative_point()
@@ -217,7 +294,7 @@ def from_openstreetmap():
         yield {
             # A shape has the type and number of the way or relation it was drawn from.
             "id": f'osm-{tags["@type"][0]}{tags["@id"]}', "name": name, "type": FAITHS.get(tags.get("religion")) if kind == "place_of_worship" and tags.get("religion") in FAITHS else name_of(kind) or "Store", "icon": icon,
-            "address": ", ".join(filter(None, [street, tidy(tags.get("addr:city"))])) if street else "",
+            "address": street, "town": town_name(tags.get("addr:city")),
             "lon": round(spot.x, 5), "lat": round(spot.y, 5), "unnamed": "name" not in tags,
         }
 
@@ -234,6 +311,8 @@ def from_overture():
             continue
         if row["sources"][0]["dataset"] == "BrightQuery" or (icon == "clinic" and STAFF.search(name)):
             continue
+        if kind == "hardware_home_and_garden_store" and TRADES.search(name):
+            continue
         if CONFIDENTIAL.search(name) or "shelter" in str(row["taxonomy"]):
             continue
         address = (row["addresses"] or [{}])[0]
@@ -241,50 +320,59 @@ def from_overture():
         point = shapely.from_wkb(row["geometry"])
         yield {
             "id": f'ov-{row["id"]}', "name": name, "type": name_of(kind or group), "icon": icon,
-            "address": ", ".join(filter(None, [street, tidy(address.get("locality"))])) if street else "",
+            "address": street, "town": town_name(address.get("locality")),
             "lon": round(point.x, 5), "lat": round(point.y, 5), "unnamed": False,
         }
 
 
-def main():
-    chosen = json.loads((ROOT / "src/data/burlington.json").read_text())
-    skip = {f'ov-{p["overtureId"]}' for p in chosen}
-    kept = []
-    grid = collections.defaultdict(list)
+def chosen_places():
+    return json.loads((ROOT / "src/data/burlington.json").read_text())
 
-    def near(place):
-        x, y = int(place["lon"] / 0.0035), int(place["lat"] / 0.0025)
-        return [other for i in (-1, 0, 1) for j in (-1, 0, 1) for other in grid[x + i, y + j]]
 
-    def put(place):
-        grid[int(place["lon"] / 0.0035), int(place["lat"] / 0.0025)].append(place)
-
-    for place in chosen:
-        # The names in burlington.json were edited, so drop notes in parentheses before comparing.
-        for name in [re.sub(r"\(.*?\)", "", place["name"]), *ALIASES.get(place["id"], [])]:
-            put({**place, "key": key(name), "chosen": True})
+def combine(places, known):
+    """Drop places already known, filling in an address the kept record lacks."""
     counts = collections.Counter()
-    for place in [*from_openstreetmap(), *from_overture()]:
-        if place["id"] in skip or not inside(place["lon"], place["lat"]):
-            continue
+    kept = []
+    for place in places:
         place["key"] = key(place["name"])
-        if place["unnamed"]:
-            twin = next((o for o in near(place) if o["name"] == place["name"] and meters(o, place) < 15), None)
-        else:
-            twin = next((o for o in near(place) if not o.get("unnamed") and same(o, place)), None)
+        twin = known.twin(place)
         if twin:
             counts["repeats left out"] += 1
             if not twin["address"]:
-                twin["address"] = place["address"]
+                twin["address"], twin["town"] = place["address"], twin.get("town") or place["town"]
             continue
         counts[place["id"].split("-")[0]] += 1
-        put(place)
+        known.add(place)
         kept.append(place)
-    fields = ["id", "name", "type", "icon", "address", "lon", "lat"]
-    text = json.dumps([[p[f] for f in fields] for p in kept], ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n[")
+    print(len(kept), "places", dict(counts))
+    return kept
+
+
+def main():
+    known = Known()
+    chosen = chosen_places()
+    for place in chosen:
+        # The names in burlington.json were edited, so drop notes in parentheses before comparing.
+        for name in [re.sub(r"\(.*?\)", "", place["name"]), *ALIASES.get(place["id"], [])]:
+            known.add({**place, "key": key(name)})
+    # OpenStreetMap shapes can be exported twice, as a line and as an area. The area comes last.
+    skip = {f'ov-{p["overtureId"]}' for p in chosen}
+    places = [p for p in [*{p["id"]: p for p in from_openstreetmap()}.values(), *from_overture()] if p["id"] not in skip]
+
+    if len(sys.argv) > 2:
+        kept = combine(list(Divisions().fill(places)), known)
+        kept += [{**p, "id": f'ov-{p["overtureId"]}', "town": "Burlington", "state": "VT"} for p in chosen]
+        with open(sys.argv[2], "w", newline="", encoding="utf-8") as file:
+            out = csv.DictWriter(file, ["id", "name", "type", "icon", "address", "town", "state", "lon", "lat", "source"], extrasaction="ignore")
+            out.writeheader()
+            out.writerows({**p, "source": "OpenStreetMap" if p["id"].startswith("osm-") else "Overture Maps"} for p in kept)
+        return
+
+    kept = combine([p for p in places if inside(p["lon"], p["lat"])], known)
+    rows = [[p["id"], p["name"], p["type"], p["icon"], ", ".join(filter(None, [p["address"], p["town"]])) if p["address"] else "", p["lon"], p["lat"]] for p in kept]
+    text = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n[")
     (ROOT / "public/data").mkdir(exist_ok=True)
     (ROOT / "public/data/public-places.json").write_text(text + "\n", encoding="utf-8")
-    print(len(kept), "places", dict(counts))
 
 
 main()

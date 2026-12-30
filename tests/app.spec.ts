@@ -424,6 +424,10 @@ test("OpenStreetMap facts have their own box and never count as answers", async 
   await page.getByRole("button", { name: "Filters" }).click();
   await page.getByRole("checkbox", { name: "Has restrooms" }).check();
   await expect(page.getByRole("button", { name: "Show 0 places" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Has restrooms" }).uncheck();
+  await page.keyboard.press("Escape");
+  await page.locator(".place-card").getByRole("link", { name: "See them" }).click();
+  await expect(box.getByRole("heading")).toBeInViewport();
 
   // Without the file, the page still works.
   await page.unroute(file);

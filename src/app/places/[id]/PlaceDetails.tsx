@@ -201,6 +201,8 @@ function AnswerItem({ item, place }: { item: { key: string; label: string; help:
 /** What OpenStreetMap says. It stays apart from people's answers and never counts as one. */
 function OsmBox({ id }: { id: string }) {
   const found = useOsmFacts(id);
+  // The box arrives after the page, so a link to it from the map has to scroll here itself.
+  useEffect(() => { if (found && location.hash === "#osm-title") document.getElementById("osm-title")?.scrollIntoView(); }, [found]);
   if (!found) return null;
   return (
     <section className="box osm" aria-labelledby="osm-title">

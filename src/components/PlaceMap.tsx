@@ -5,7 +5,7 @@ import type { Map as LibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { lastSpot, setLastSpot, START, type Bounds, type Spot } from "@/lib/listed";
-import type { Place } from "@/lib/places";
+import { osmPin, type Place } from "@/lib/places";
 import { createMap } from "./createMap";
 import { Icon } from "./Icon";
 import { Pin } from "./Pin";
@@ -15,6 +15,10 @@ const GROUP_DISTANCE = 58;
 /** Small pins never overlap: the ones without room wait until someone zooms in. */
 const QUIET_DISTANCE = 38;
 const QUIET_MOST = 120;
+/** Pins with facts from OpenStreetMap are bigger than unknown ones, and smaller than checked ones. */
+const FACT_SIZE = 46;
+/** From this zoom, about a town across, places with facts from OpenStreetMap can appear. */
+const FACT_ZOOM = 12;
 /** From this zoom, about four blocks across on a phone, every place from public maps can appear. */
 const CLOSE_ZOOM = 16;
 /** What the map shows: its middle, and its edges once it is close enough for every place. */
@@ -44,7 +48,7 @@ function groupPlaces(map: LibreMap, places: Place[]): Group[] {
 const COVERS = ".explore-tools .search, .filter-button, .view-switch, .map-buttons button, .map-credit";
 
 /** The small pins that fit on the screen now, in the order given. They are never counted in a group. */
-function quietPins(map: LibreMap, quiet: Place[], groups: Group[], selectedId: string | undefined, all: boolean): Place[] {
+function quietPins(map: LibreMap, quiet: Place[], groups: Group[], selectedId: string | undefined, all: boolean, facts: Place[]): Place[] {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
   const taken = groups.map((g) => { const { x, y } = map.project([g.lon, g.lat]); return { x, y, side: 48, above: 58 }; });
   // Pins half hidden by the search box or the buttons would be hard to tap.
@@ -52,23 +56,31 @@ function quietPins(map: LibreMap, quiet: Place[], groups: Group[], selectedId: s
   const covers = [...document.querySelectorAll(COVERS)].map((el) => el.getBoundingClientRect());
   const covered = (x: number, y: number) => covers.some((c) => x + 18 > c.left - left && x - 18 < c.right - left && y + 4 > c.top - top && y - 36 < c.bottom - top);
   const shown: Place[] = [];
-  const chosen = quiet.find((p) => p.id === selectedId);
-  for (const place of chosen ? [chosen, ...quiet] : quiet) {
+  const middle = map.getCenter();
+  const near = facts.map((p) => ({ p, away: Math.hypot((p.lon - middle.lng) * 0.72, p.lat - middle.lat) })).sort((a, b) => a.away - b.away).map(({ p }) => p);
+  const inFacts = new Set(facts.map((p) => p.id));
+  // Places with facts go first, so an unknown place never takes their room.
+  const inOrder = [...near, ...quiet.filter((p) => !inFacts.has(p.id))];
+  const chosen = inOrder.find((p) => p.id === selectedId);
+  for (const place of chosen ? [chosen, ...inOrder] : inOrder) {
     if (shown.length >= QUIET_MOST) break;
-    if (place !== chosen && place.listed && !all) continue;
+    if (place !== chosen && place.listed && !all && !inFacts.has(place.id)) continue;
     if (place === chosen && shown.length) continue;
     const { x, y } = map.project([place.lon, place.lat]);
     if (x < -60 || y < -60 || x > width + 60 || y > height + 60) continue;
-    if (place !== chosen && (covered(x, y) || taken.some((t) => Math.abs(t.x - x) < t.side && y > t.y - t.above && y < t.y + QUIET_DISTANCE))) continue;
-    taken.push({ x, y, side: QUIET_DISTANCE, above: QUIET_DISTANCE });
+    const size = osmPin(place) ? FACT_SIZE + 2 : QUIET_DISTANCE;
+    if (place !== chosen && (covered(x, y) || taken.some((t) => Math.abs(t.x - x) < Math.max(t.side, (t.side + size) / 2) && y > t.y - t.above && y < t.y + size))) continue;
+    taken.push({ x, y, side: size, above: size });
     shown.push(place);
   }
   return shown;
 }
 
-export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId, onSelect, onBackground, onView, describe }: {
+export function PlaceMap({ places, facts, quiet, narrowed, fitKey, problem, selectedId, onSelect, onBackground, onView, describe }: {
   /** Places people have added something to. They stand out, and groups count only these. */
   places: Place[];
+  /** Places only OpenStreetMap has access facts for. Their pins show the facts with a dashed outline. Groups leave them out. */
+  facts: Place[];
   /** Places nobody has added anything to, shown as small pins. */
   quiet: Place[];
   /** Someone searched or filtered, so matches show at any zoom. */
@@ -138,7 +150,7 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
 
   const groups = map ? groupPlaces(map, places) : [];
   const close = map !== null && map.getZoom() >= CLOSE_ZOOM;
-  const small = map ? quietPins(map, quiet, groups, selectedId, narrowed || close) : [];
+  const small = map ? quietPins(map, quiet, groups, selectedId, narrowed || close, narrowed || map.getZoom() >= FACT_ZOOM ? facts : []) : [];
 
   // Keep pins on their spots while the map moves, without redrawing the page.
   const putPins = useCallback(() => {
@@ -175,8 +187,8 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
 
   // When a search or filter changes the list, show what is left.
   const wide = narrowed ? [...places, ...quiet] : places;
-  const latest = useRef({ wide, all: [...places, ...quiet] });
-  latest.current = { wide, all: [...places, ...quiet] };
+  const latest = useRef({ wide, all: [...places, ...facts, ...quiet] });
+  latest.current = { wide, all: [...places, ...facts, ...quiet] };
   const lastKey = useRef(fitKey);
   useEffect(() => {
     if (!map || fitKey === lastKey.current) return;
@@ -231,8 +243,8 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
           })}
           {small.map((place) => (
             <li key={place.id} data-lon={place.lon} data-lat={place.lat}>
-              <button type="button" className="map-pin quiet" data-ids={place.id} aria-pressed={place.id === selectedId} aria-label={`${place.name}, ${place.type}. ${describe(place)}`} onClick={(e) => { e.stopPropagation(); onSelect(place.id); }}>
-                <Pin place={place} size={36} />
+              <button type="button" className={osmPin(place) ? "map-pin facts" : "map-pin quiet"} data-ids={place.id} aria-pressed={place.id === selectedId} aria-label={`${place.name}, ${place.type}. ${describe(place)}`} onClick={(e) => { e.stopPropagation(); onSelect(place.id); }}>
+                <Pin place={place} size={osmPin(place) ? FACT_SIZE : 36} />
               </button>
             </li>
           ))}

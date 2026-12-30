@@ -14,7 +14,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { Tip } from "@/components/Tip";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
-import { useOsmFacts } from "@/lib/osmFacts";
+import { pinOf, useOsmFacts } from "@/lib/osmFacts";
 import { usePhotos } from "@/lib/photos";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, LISTED_ID, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
@@ -106,9 +106,10 @@ function Source({ id }: { id: string }) {
 
 function Gallery({ place }: { place: Place }) {
   const photos = usePhotos(place.id);
+  const osm = pinOf(useOsmFacts(place.id));
   const [index, setIndex] = useState(0);
   const photo = photos?.[index] ?? photos?.[0];
-  if (!photo || !photos) return <div className="hero hero-empty"><Pin place={place} size={96} /><p>No photos yet</p></div>;
+  if (!photo || !photos) return <div className="hero hero-empty"><Pin place={{ ...place, osm }} size={96} /><p>No photos yet</p></div>;
   return (
     <div>
       <figure className="hero">

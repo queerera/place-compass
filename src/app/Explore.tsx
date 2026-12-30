@@ -1,23 +1,27 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { PlaceMap, type View } from "@/components/PlaceMap";
 import { PlaceList } from "@/components/PlaceList";
 import { lastSpot, metersFrom, useNearby, usePlacesIn, useSearch } from "@/lib/listed";
+import { useOsmPins } from "@/lib/osmFacts";
 import { useAllPhotos } from "@/lib/photos";
-import { hasAnswers, sameSpot, searchPlaces, type Place } from "@/lib/places";
+import { describeOsm, hasAnswers, osmPin, sameSpot, searchPlaces, type Place } from "@/lib/places";
 import { ANSWER_LABELS, CARD_QUESTIONS, type QuestionKey } from "@/lib/questions";
 import { isEnriched, useKnown, withPlaces } from "@/lib/store";
 import { FilterSheet } from "./FilterSheet";
 import { PlaceCard } from "./PlaceCard";
 
 const describe = (p: Place) =>
-  hasAnswers(p) ? CARD_QUESTIONS.map((q) => `${q.label}: ${ANSWER_LABELS[p.answers[q.key] ?? "not_set"]}`).join(". ") : "No answers yet";
+  hasAnswers(p) ? CARD_QUESTIONS.map((q) => `${q.label}: ${ANSWER_LABELS[p.answers[q.key] ?? "not_set"]}`).join(". ")
+  : osmPin(p) ? `Not checked here. OpenStreetMap says: ${describeOsm(p.osm!)}` : "No answers yet";
 
 export function Explore() {
   const { places, needs, prefs, shared } = useKnown();
   const photos = useAllPhotos();
+  const osm = useOsmPins();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<QuestionKey[]>([]);
   const [useNeeds, setUseNeeds] = useState(false);
@@ -45,13 +49,14 @@ export function Explore() {
   const nearby = useNearby(looking.middle);
   const status = wantedKey ? shared : typed ? found.status : inView.status === "failed" ? "failed" : nearby.status;
   const failed = status === "failed" || shared === "failed";
-  const shown = useMemo(() => {
+  const plain = useMemo(() => {
     if (wantedKey) return searchPlaces(places, typed).filter((p) => wantedKey.split(" ").every((key) => p.answers[key] === "yes"));
     if (typed) return withPlaces(searchPlaces(places, typed), found.places);
     const { middle } = looking;
     const away = new Map(withPlaces(places, inView.places, nearby.places).map((p) => [p, metersFrom(middle, p)]));
     return [...away.keys()].sort((a, b) => away.get(a)! - away.get(b)!);
   }, [places, typed, wantedKey, found.places, inView.places, nearby.places, looking]);
+  const shown = useMemo(() => plain.map((p) => { const says = osm.get(p.id)?.osm; return says ? { ...p, osm: says } : p; }), [plain, osm]);
   // The database's count has every public-map place, but not the ones added on this device.
   const total = typed && !wantedKey ? Math.max(shown.length, found.total + shown.filter((p) => p.own).length) : shown.length;
   // Places people have added something to stand out. The rest are small pins, left out of the group counts.
@@ -60,8 +65,11 @@ export function Explore() {
     const stands = (p: Place) => isEnriched(p, withPhotos);
     return [shown.filter(stands), shown.filter((p) => !stands(p))];
   }, [shown, photos]);
+  const standingIds = useMemo(() => new Set(standing.map((p) => p.id)), [standing]);
+  // Places OpenStreetMap has access facts for, all of New England, or only the matches of a search.
+  const facts = useMemo(() => (typed || wantedKey ? quiet.filter((p) => p.osm) : [...osm.values()].filter((p) => !standingIds.has(p.id))), [typed, wantedKey, quiet, osm, standingIds]);
   const narrowed = Boolean(typed || wantedKey);
-  const selected = shown.find((p) => p.id === selectedId);
+  const selected = shown.find((p) => p.id === selectedId) ?? facts.find((p) => p.id === selectedId);
   const active = filters.length + (useNeeds && needs.length ? 1 : 0);
 
   // When a search leaves one place, open it, also if the places load after the typing.
@@ -132,12 +140,12 @@ export function Explore() {
 
       <section ref={mapArea} className="explore-map" aria-label="Map">
         <PlaceMap
-          places={standing} quiet={quiet} narrowed={narrowed} fitKey={`${wantedKey ? typed : found.query}|${wantedKey}`}
+          places={standing} facts={facts} quiet={quiet} narrowed={narrowed} fitKey={`${wantedKey ? typed : found.query}|${wantedKey}`}
           problem={failed ? "Places from public maps couldn’t be loaded" : undefined}
           selectedId={selected?.id} onView={setLooking} onSelect={setSelectedId} onBackground={selected ? closeCard : undefined} describe={describe}
         />
         <div className="map-foot">
-          <p className="map-credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a></p>
+          <p className="map-credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a> · <Link href="/about#pins">What pins mean</Link></p>
           <div aria-live="polite">
             {selected && <PlaceCard key={selected.id} place={selected} sharing={sameSpot(selected, shown)} onSelect={setSelectedId} onClose={closeCard} />}
             {narrowed && shown.length === 0 && status !== "loading" && <div className="sheet place-card">{nothing}</div>}

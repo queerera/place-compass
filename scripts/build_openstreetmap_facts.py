@@ -2,13 +2,14 @@
 
     pip install osmium
     python scripts/build_openstreetmap_facts.py fetch <places.csv> <work folder> <planet file URL>
-    python scripts/build_openstreetmap_facts.py build <work folder>
+    python scripts/build_openstreetmap_facts.py build <places.csv> <work folder>
 
 "fetch" reads the whole planet file from the web in parts, about 45 minutes,
 and keeps the tags of places in places.csv (from build_public_places.py). It
 can be stopped and started again. "build" turns those tags into the files in
 public/openstreetmap, which the app loads by the last two digits of a place's
-OpenStreetMap number.
+OpenStreetMap number, and map.json, which lists the places whose wheelchair or
+restroom facts the map can show on a pin.
 
 These files are a database derived from OpenStreetMap and carry its license, the
 ODbL. Keep them apart from the answers people give here, and out of Queer Era.
@@ -169,13 +170,23 @@ def note_of(tags):
     return "" if " " not in text or len(text) > 240 or re.search(r"https?:|www\.|@|\d{3}\D?\d{4}", text) else text
 
 
-def build(folder):
+def pin_of(facts):
+    """What a pin can show: wheelchair access, then a restroom, an accessible one and an all-gender one as 1 or 0."""
+    accessible, shared = (facts.get(key) == "yes" for key in ("accessible_restroom", "all_gender_restrooms"))
+    restroom = facts.get("has_restrooms") == "yes" or accessible or shared
+    return [facts.get("wheelchair", ""), int(restroom), int(accessible), int(shared)] if restroom or "wheelchair" in facts else None
+
+
+def build(places, folder):
+    with open(places, encoding="utf-8") as file:
+        listed = {row["id"][4:]: row for row in csv.DictReader(file) if row["id"].startswith("osm-")}
     parts = [json.loads(path.read_text()) for path in sorted(folder.glob("*.json"))]
     parts = sorted((p for p in parts if p["end"] > p["start"]), key=lambda p: p["start"])
     gaps = [(a["end"], b["start"]) for a, b in zip(parts, parts[1:]) if a["end"] != b["start"]]
     if gaps:
         sys.exit(f"Parts of the planet file are missing: {gaps[:5]}")
     files = defaultdict(dict)
+    pins = []
     counts = Counter()
     for place, edited, tags in sorted(row for part in parts for row in part["rows"]):
         facts, note = facts_of(tags), note_of(tags)
@@ -183,6 +194,9 @@ def build(folder):
         if not note and (not facts or tags.get("amenity") == "toilets" and list(facts) == ["has_restrooms"]):
             continue
         files[place[1:].zfill(2)[-2:]][place] = {"edited": edited, "facts": facts, **({"note": note} if note else {})}
+        if pin := pin_of(facts):
+            row = listed[place]
+            pins.append([place, row["name"], row["type"], row["icon"], row["address"], row["town"], row["state"], float(row["lon"]), float(row["lat"]), *pin])
         counts["places"] += 1
         counts["notes"] += bool(note)
         counts.update(f"{key}={value}" for key, value in facts.items())
@@ -190,6 +204,9 @@ def build(folder):
     for number in range(100):
         rows = ",\n".join(f"{json.dumps(k)}:{json.dumps(v, ensure_ascii=False, separators=(',', ':'))}" for k, v in files[f"{number:02d}"].items())
         (OUT / f"{number:02d}.json").write_text(f"{{{rows}}}\n", encoding="utf-8")
+    rows = ",\n".join(json.dumps(pin, ensure_ascii=False, separators=(",", ":")) for pin in pins)
+    (OUT / "map.json").write_text(f"[{rows}]\n", encoding="utf-8")
+    print(len(pins), "places with a pin of their own")
     for name, count in counts.most_common():
         print(count, name)
 
@@ -198,4 +215,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "fetch":
         fetch(sys.argv[2], pathlib.Path(sys.argv[3]), sys.argv[4])
     else:
-        build(pathlib.Path(sys.argv[2]))
+        build(sys.argv[2], pathlib.Path(sys.argv[3]))

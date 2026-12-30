@@ -7,6 +7,17 @@ export const CONTACT = "support@queerera.org";
 const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 const site = <a href="https://queerera.org">Queer Era</a>;
 
+const PIN_KEY = [
+  ["cafe-step-free", "Blue circle: step-free entrance"],
+  ["cafe-sometimes", "Yellow diamond: sometimes, or only partly"],
+  ["cafe-steps", "White square: not step-free"],
+  ["cafe-step-free-unchecked", "Dashed: what OpenStreetMap says about wheelchair access"],
+  ["cafe-unknown", "Small, gray and dashed: nothing known yet"],
+  ["cafe-unknown-restroom", "Toilet: has restrooms"],
+  ["cafe-unknown-restroom-accessible", "Dark toilet badge: accessible restroom"],
+  ["cafe-unknown-restroom-all-gender", "Square toilet badge: all-gender restroom"],
+];
+
 export const PAGES: InfoPage[] = [
   {
     slug: "about", title: "About Place Compass", group: "about",
@@ -20,6 +31,14 @@ export const PAGES: InfoPage[] = [
           <li>Every answer keeps the date it was last verified.</li>
           <li>If nobody has answered a question, we say so. We never guess.</li>
         </ul>
+        <h2 id="pins">What the pins mean</h2>
+        <ul className="plain pin-key">
+          {PIN_KEY.map(([pin, words]) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <li key={pin} className="with-icon"><img src={`/pins/${pin}.svg`} alt="" width={48} height={48} />{words}</li>
+          ))}
+        </ul>
+        <p>A solid outline means someone here answered. A dashed outline means nobody here has checked, and any facts come from OpenStreetMap. The picture inside shows the kind of place.</p>
         <h2>This is a test version</h2>
         <p>There are no accounts yet, and what you add stays on your device. Shared answers, sign-in, and local leaders come later.</p>
         <h2>Open source</h2>
@@ -37,7 +56,7 @@ export const PAGES: InfoPage[] = [
         <p>The starting list of places comes from the <a href="https://overturemaps.org">Overture Maps Foundation</a>, from records by Meta, Microsoft and BrightQuery, under the CDLA Permissive 2.0 license. We edited it by hand.</p>
         <p>The small dashed pins come straight from public maps and have not been checked here. That list combines © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the Overture Maps Foundation, and is available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>: <a href="https://github.com/queerera/place-compass/tree/main/scripts">see how it is made</a>, or write to us for a copy. Answers and photos added here are not part of it.</p>
         <h2>Access facts from OpenStreetMap</h2>
-        <p>Some place pages have a “From OpenStreetMap” box, with facts such as wheelchair access or Wi-Fi. They are © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, from the data of December 21, 2026, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>. <a href="/openstreetmap/LICENSE.txt">The files are part of this app</a>. Nobody here has checked them, so they stay apart from people’s answers and don’t change the map or the filters. What OpenStreetMap doesn’t say, we leave out.</p>
+        <p>Some place pages have a “From OpenStreetMap” box, with facts such as wheelchair access or Wi-Fi. They are © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, from the data of December 21, 2026, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>. <a href="/openstreetmap/LICENSE.txt">The files are part of this app</a>. Nobody here has checked them, so they stay apart from people’s answers. The map shows them with dashed pins, and the filters leave them out. What OpenStreetMap doesn’t say, we leave out.</p>
         <h2>Map</h2>
         <p>The map is © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the Overture Maps Foundation, under the Open Database License. It is drawn with MapLibre.</p>
         <h2>Accessibility questions</h2>

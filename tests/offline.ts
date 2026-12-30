@@ -27,6 +27,8 @@ const ANSWERS: Record<string, (given: Record<string, never>) => object[]> = {
 
 async function offline(context: BrowserContext) {
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+  // Tests say which places have facts from OpenStreetMap themselves.
+  await context.route("**/openstreetmap/*.json", (route) => route.fulfill({ json: route.request().url().endsWith("/map.json") ? [] : {} }));
   await context.route("https://oznmqvhbyoneewfhnfnu.supabase.co/**", async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });

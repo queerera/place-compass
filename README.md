@@ -2,7 +2,7 @@
 
 Know before you go. Place Compass is a community map of how accessible places are, starting in New England. It is a Queer Era project.
 
-This is an early test version. It covers the places that public maps list around Burlington, Vermont. They are real, but nobody has checked them yet, so every answer starts empty. There are no accounts. Places, answers, photos and profiles stay on the device where they were added.
+This is an early test version. It covers the places that public maps list in New England. They are real, but nobody has checked them yet, so every answer starts empty. There are no accounts. Places, answers, photos and profiles stay on the device where they were added.
 
 ## Run it
 
@@ -21,7 +21,7 @@ npm run build
 PLAYWRIGHT_CHANNEL=chrome npm test
 ```
 
-The tests run the main tasks on a phone and a computer screen, and check every page against the WCAG 2.2 AA rules that can be tested automatically. That does not replace testing with disabled people.
+The tests run the main tasks on a phone and a computer screen, and check every page against the WCAG 2.2 AA rules that can be tested automatically. They use the files in `tests/fixtures` instead of the database, so they need no network. That does not replace testing with disabled people.
 
 ## How it is built
 
@@ -32,10 +32,11 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 - `src/lib/pages.tsx`: the policies and the About page. The policies are drafts that Queer Era must review before launch.
 - `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
 - `src/lib/places.ts`: searches places and chooses pin pictures.
-- `public/data/public-places.json`: places straight from public maps, loaded by `src/lib/listed.ts`. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so rebuilding the file can’t lose it.
+- `src/lib/listed.ts`: the only file that talks to the Place Compass database. It loads the public-map places in view, searches all of New England, and gets single places. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so a new list can’t lose it. The database itself is described on the `database` branch.
 - `src/lib/store.ts`: saved places, needs, answers, added places, display name and settings, kept on the device.
-- `src/components/PlaceMap.tsx`: the map, drawn with MapLibre from `public/map/burlington.geojson`. It uses no outside map service, so nobody else learns where people look.
-- `scripts/build_burlington.py`: rebuilds both files from Overture Maps.
+- `src/components/PlaceMap.tsx`: the map, drawn with MapLibre. `mapFile.ts` reads the background map from our own storage, so no other map company learns where people look.
+- `scripts/build_burlington.py`: rebuilds `burlington.json` from Overture Maps.
+- `scripts/build_new_england_map.py`: rebuilds the background map of New England.
 - `scripts/build_public_places.py`: rebuilds the public-map places from OpenStreetMap and Overture Maps. It leaves out closed places, repeats, home businesses and shelters.
 - `public/pins`: map pins. Shape shows the step-free answer; the small badge shows restrooms.
 
@@ -44,7 +45,7 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 The files come from the Overture Maps release of 2026-12-16 and OpenStreetMap, and have their own licenses:
 
 - Places (`src/data/burlington.json`): [Overture Maps Foundation](https://overturemaps.org), CDLA Permissive 2.0, from records by Meta, Microsoft and BrightQuery. Names, types and three locations were edited by hand, and closed places were left out.
-- Map (`public/map/burlington.geojson`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and Overture Maps Foundation, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Keep this file separate from the places and answers.
-- Public-map places (`public/data/public-places.json`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data of 2026-12-21) and Overture Maps Foundation, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Keep names, addresses and locations from this file out of the other files and out of Queer Era.
+- Map (in our storage, with a small part in `tests/fixtures/map.pmtiles`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and Overture Maps Foundation, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Keep this file separate from the places and answers.
+- Public-map places (in our database, with the Burlington ones in `tests/fixtures/places.json`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data of 2026-12-21) and Overture Maps Foundation, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Keep names, addresses and locations from this list out of the other files and out of Queer Era.
 
 This repository is public. Never commit passwords, keys or personal data.

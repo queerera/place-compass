@@ -2,7 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { isDay } from "./dates";
-import { findListed, useListed } from "./listed";
+import { findListed, useListedPlace, useShared } from "./listed";
 import { clearPhotos } from "./photos";
 import { currentId, hasAnswers, LISTED_ID, OLD_IDS, OWN_ID, placeFromOwn, type Check, type ListedPlace, type OwnPlace, type Place, type PlaceIcon } from "./places";
 import { ANSWERS, QUESTIONS, type Answer, type QuestionKey } from "./questions";
@@ -114,9 +114,9 @@ function parseOwn(value: unknown): OwnPlace | undefined {
 const ICONS: readonly PlaceIcon[] = ["cafe", "food", "shop", "arts", "library", "park", "clinic", "community", "transit"];
 
 function parseListed(value: unknown): ListedPlace | undefined {
-  const { id, name, type, icon, address, lon, lat } = record(value);
+  const { id, name, type, icon, address, state, lon, lat } = record(value);
   if (typeof id !== "string" || !LISTED_ID.test(id) || !text(name) || typeof lon !== "number" || typeof lat !== "number") return undefined;
-  return { id, name: text(name)!, type: text(type) ?? "Place", icon: ICONS.find((i) => i === icon) ?? "community", address: text(address) ?? "", lon, lat };
+  return { id, name: text(name)!, type: text(type) ?? "Place", icon: ICONS.find((i) => i === icon) ?? "community", address: text(address) ?? "", state: typeof state === "string" && /^[A-Z]{2}$/.test(state) ? state : undefined, lon, lat };
 }
 
 function parsePrefs(value: unknown): Prefs {
@@ -202,8 +202,8 @@ function withKept(state: DeviceState): DeviceState {
   const kept = ids.map((id) => {
     const place = findListed(id) ?? state.kept.find((p) => p.id === id);
     if (!place) return undefined;
-    const { name, type, icon, address, lon, lat } = place;
-    return { id, name, type, icon, address, lon, lat };
+    const { name, type, icon, address, state: st, lon, lat } = place;
+    return { id, name, type, icon, address, state: st, lon, lat };
   });
   return { ...state, kept: kept.filter((p) => p !== undefined) };
 }
@@ -253,15 +253,39 @@ export function useDevice() {
   return { ...state, places };
 }
 
-/** Everything in useDevice, plus every place from public maps once that list has loaded. */
-export function useEveryPlace() {
+/** Everything in useDevice, plus the places people have shared something about. This device's own answers win. */
+export function useKnown() {
   const device = useDevice();
-  const listed = useListed();
+  const shared = useShared();
   const places = useMemo(() => {
-    const here = new Set(device.places.map((p) => p.id));
-    return [...device.places, ...listed.places.filter((p) => !here.has(p.id))];
-  }, [device.places, listed.places]);
-  return { ...device, places, listed: listed.status };
+    const others = new Map(shared.places.map((p) => [p.id, p]));
+    const here = device.places.map((place) => {
+      const other = others.get(place.id);
+      if (!other) return place;
+      others.delete(place.id);
+      return {
+        ...place, answers: { ...other.answers, ...place.answers }, dates: { ...other.dates, ...place.dates },
+        capacity: place.capacity ?? other.capacity, notes: place.notes ?? other.notes,
+      };
+    });
+    return [...here, ...others.values()];
+  }, [device.places, shared.places]);
+  return { ...device, places, shared: shared.status };
+}
+
+/** The first list, plus the places from the others that it doesn't have. */
+export function withPlaces(first: Place[], ...others: Place[][]): Place[] {
+  const all = new Map(first.map((p) => [p.id, p]));
+  for (const place of others.flat()) if (!all.has(place.id)) all.set(place.id, place);
+  return [...all.values()];
+}
+
+/** One place, from this device or from public maps. */
+export function usePlace(id: string) {
+  const known = useKnown();
+  const here = known.places.find((p) => p.id === id);
+  const listed = useListedPlace(here ? undefined : id);
+  return { ...known, place: here ?? listed.place, status: here ? ("ready" as const) : listed.status };
 }
 
 /** Whether people have added something about a place: answers, notes, photos, or the place itself. */

@@ -43,7 +43,7 @@ export function FilterSheet({ open, onClose, filters, onFlip, hasNeeds, useNeeds
           ))}
         </fieldset>
         <div className="button-row">
-          <button type="button" className="button" onClick={onClose}>Show {count} {count === 1 ? "place" : "places"}</button>
+          <button type="button" className="button" onClick={onClose}>Show {count.toLocaleString("en-US")} {count === 1 ? "place" : "places"}</button>
           <button type="button" className="button secondary" onClick={onClear}>Clear filters</button>
         </div>
         <Link href="/needs" className="back">{hasNeeds ? "Edit my needs" : "Save my needs for next time"}</Link>

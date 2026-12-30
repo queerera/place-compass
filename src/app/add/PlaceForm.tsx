@@ -12,7 +12,8 @@ import { MAX_PHOTOS, preparePhoto, savePhotos, usePhotos, type Photo } from "@/l
 import { countAnswers, searchPlaces, type Check, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, CATEGORIES, DAYS, REQUIRED_SECTIONS, RUBRIC, RUBRIC_KEYS, SOCIALS, type Day, type DayHours } from "@/lib/rubric";
-import { savePlace, webLink } from "@/lib/store";
+import { lastSpot, useSearch } from "@/lib/listed";
+import { savePlace, webLink, withPlaces } from "@/lib/store";
 
 type Draft = Omit<OwnPlace, "id" | "lon" | "lat"> & { spot?: Spot };
 interface Problem { id: string; text: string }
@@ -24,6 +25,9 @@ const BLANK: Draft = { name: "", description: "", address: "", categories: [], s
 export function PlaceForm({ place, places }: { place?: Place; places: Place[] }) {
   const describes = !place || Boolean(place.own); // The map's own places keep their names and addresses.
   const [draft, setDraft] = useState<Draft>(() => (place?.own ? { ...place.own, spot: [place.own.lon, place.own.lat] } : BLANK));
+  const isNamed = !place && draft.name.trim().length > 3;
+  const [spot] = useState(lastSpot);
+  const alike = useSearch(isNamed ? draft.name : "", draft.spot ? { lon: draft.spot[0], lat: draft.spot[1] } : spot);
   const [fromPlace, setFromPlace] = useState(Boolean(place?.own?.alignment));
   const [answers, setAnswers] = useState(place?.answers ?? {});
   const [changed, setChanged] = useState("");
@@ -168,7 +172,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
     "aria-describedby": [hint && `${id}-hint`, wrong(id) && `${id}-error`].filter(Boolean).join(" ") || undefined,
   });
   const error = (id: string) => wrong(id) && <p id={`${id}-error`} className="error">{wrong(id)}</p>;
-  const similar = !place && draft.name.trim().length > 3 ? searchPlaces(places, draft.name).slice(0, 3) : [];
+  const similar = isNamed ? withPlaces(searchPlaces(places, draft.name), alike.places).slice(0, 3) : [];
 
   return (
     <form className="page place-form" noValidate onSubmit={save} onChange={() => { dirty.current = true; }}>

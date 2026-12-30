@@ -5,25 +5,33 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { PlaceList } from "@/components/PlaceList";
-import { countAnswers, currentId, LISTED_ID, searchPlaces, type Place } from "@/lib/places";
-import { useEveryPlace, useReady } from "@/lib/store";
+import { countAnswers, currentId, LISTED_ID, searchPlaces } from "@/lib/places";
+import { lastSpot, metersFrom, useNearby, useSearch } from "@/lib/listed";
+import { useKnown, usePlace, useReady, withPlaces } from "@/lib/store";
 import { PlaceForm } from "./PlaceForm";
 
 export function AddFlow() {
-  const { places, listed } = useEveryPlace();
   const ready = useReady();
   const params = useSearchParams();
   const wanted = currentId(params.get("place") ?? "");
-  const place = places.find((p) => p.id === wanted);
+  const { places, place, status: listed } = usePlace(wanted);
   if (!ready) return null;
   if (!place && listed === "loading" && LISTED_ID.test(wanted)) return <div className="page"><h1>Loading…</h1></div>;
   if (place || params.has("new")) return <PlaceForm key={place?.id ?? "new"} place={place} places={places} />;
-  return <ChoosePlace places={places} />;
+  return <ChoosePlace />;
 }
 
-function ChoosePlace({ places }: { places: Place[] }) {
+function ChoosePlace() {
+  const { places } = useKnown();
   const [query, setQuery] = useState("");
-  const list = searchPlaces(places, query).sort((a, b) => countAnswers(a) - countAnswers(b));
+  const [spot] = useState(lastSpot);
+  const near = useNearby(spot);
+  const found = useSearch(query, spot);
+  const searching = found.query !== "" || query.trim().length >= 2;
+  const mine = searching ? searchPlaces(places, query) : places.filter((p) => metersFrom(spot, p) < 2000);
+  const list = withPlaces(mine, searching ? found.places : [...near.places].sort((a, b) => metersFrom(spot, a) - metersFrom(spot, b)));
+  const total = searching ? Math.max(list.length, found.total + mine.filter((p) => p.own).length) : list.length;
+  const status = searching ? found.status : near.status;
   return (
     <div className="page">
       <h1>Add or update a place</h1>
@@ -34,8 +42,12 @@ function ChoosePlace({ places }: { places: Place[] }) {
         <span className="sr-only">Search for the place</span>
         <input type="search" placeholder="Search for the place" value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      <p role="status" className="quiet">{list.length === 0 ? "Not here yet. Use “Add a new place” above." : `${list.length.toLocaleString("en-US")} ${list.length === 1 ? "place" : "places"}, most answers needed first`}</p>
-      <PlaceList key={query} places={list}>
+      <p role="status" className="quiet">
+        {status === "failed" ? "Places couldn’t be loaded, so some may be missing."
+          : list.length === 0 ? (status === "loading" ? "Looking…" : "Not here yet. Use “Add a new place” above.")
+          : searching ? `${total.toLocaleString("en-US")} ${total === 1 ? "place matches" : "places match"}` : "Places near where you last looked on the map"}
+      </p>
+      <PlaceList key={query} places={list} total={total} onMore={found.more}>
         {(p) => <Link href={`/add?place=${p.id}`} className="tile-link">{countAnswers(p) ? "Update answers" : "Add answers"}<span className="sr-only"> for {p.name}</span></Link>}
       </PlaceList>
     </div>

@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { DATABASE, ROWS, test } from "./offline";
 
 /** A place straight from public maps, as listed in the file. */
-const ROWS = JSON.parse(readFileSync("public/data/public-places.json", "utf8")) as [string, string, string, string, string, number, number][];
 const once = (row: (typeof ROWS)[number]) => row[1].length > 9 && /^[A-Za-z ]+$/.test(row[1]) && ROWS.filter((r) => `${r[1]} ${r[2]} ${r[4]}`.toLowerCase().includes(row[1].toLowerCase())).length === 1;
 const [LISTED, LISTED_NAME] = ROWS.find((row) => row[3] === "cafe" && once(row))!;
-const TOTAL = ROWS.length;
-const near = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "place" : "places"} near Burlington`;
+/** The line that says how many places there are. */
+const AROUND = /^[\d,]+ places around here$/;
+const matches = (count: number, text: string) => `${count} ${count === 1 ? "place" : "places"} for “${text}”`;
+const meets = (count: number) => `${count} ${count === 1 ? "place" : "places"} with what you need`;
 
 const PATHS = ["/", "/saved", "/add", "/add?new=1", "/add?place=honey-road", "/community", "/profile", "/settings", "/about", "/data-sources", "/terms", "/privacy", "/guidelines", "/submissions", "/accessibility", "/copyright", "/needs", `/places/${LISTED}`];
 
@@ -40,23 +42,23 @@ test("search and filters narrow the places", async ({ page }) => {
   await giveAnswers(page);
   await page.goto("/");
   const count = page.getByRole("status");
-  await expect(count).toHaveText(near(TOTAL));
+  await expect(count).toHaveText(AROUND);
   await page.getByRole("searchbox").fill("verita");
-  await expect(count).toHaveText(near(1));
+  await expect(count).toHaveText(matches(1, "verita"));
   await page.getByRole("searchbox").fill("");
   await page.getByRole("button", { name: "Filters" }).click();
   const sheet = page.getByRole("dialog", { name: "Show only places with" });
   await sheet.getByRole("checkbox", { name: "Step-free entrance" }).check();
   await sheet.getByRole("button", { name: "Show 2 places" }).click();
   await expect(sheet).toBeHidden();
-  await expect(count).toHaveText(near(2));
+  await expect(count).toHaveText(meets(2));
   await page.getByRole("button", { name: "Filters, 1 on" }).click();
   await sheet.getByRole("checkbox", { name: "All-gender restroom" }).check();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Filters, 2 on" })).toBeFocused();
-  await expect(count).toHaveText(near(0));
+  await expect(count).toHaveText(meets(0));
   await page.getByRole("region", { name: "Map", exact: true }).getByRole("button", { name: "Show all places" }).last().click();
-  await expect(count).toHaveText(near(TOTAL));
+  await expect(count).toHaveText(AROUND);
 });
 
 test("the map works from the keyboard", async ({ page }) => {
@@ -65,7 +67,7 @@ test("the map works from the keyboard", async ({ page }) => {
     localStorage.setItem("place-compass:v1", JSON.stringify({ answers: { flynn: yes, "honey-road": yes, "city-hall-park": yes } }));
   });
   const outside: string[] = [];
-  page.on("request", (r) => { if (/^https?:/.test(r.url()) && new URL(r.url()).hostname !== "localhost") outside.push(r.url()); });
+  page.on("request", (r) => { if (/^https?:/.test(r.url()) && !["localhost", new URL(DATABASE).hostname].includes(new URL(r.url()).hostname)) outside.push(r.url()); });
   await page.goto("/");
   const map = page.getByRole("region", { name: "Map", exact: true });
   // The map itself is drawn, not just the controls around it.
@@ -233,7 +235,7 @@ test("a new place can be added with photos and removed", async ({ page }) => {
   await page.getByRole("link", { name: "Test Cafe" }).click();
   await page.getByRole("button", { name: "Remove this place" }).click();
   await page.getByRole("button", { name: "Remove it" }).click();
-  await expect(page.getByRole("status")).toHaveText(near(TOTAL));
+  await expect(page.getByRole("status")).toHaveText(AROUND);
 });
 
 test("profile name, photo, badges and settings", async ({ page }) => {
@@ -286,12 +288,12 @@ test("my needs filter the places", async ({ page }) => {
   await page.getByRole("button", { name: "Filters" }).click();
   await page.getByRole("checkbox", { name: "Everything in my needs" }).check();
   await page.getByRole("button", { name: "Show 1 place" }).click();
-  await expect(page.getByRole("status")).toHaveText(near(1));
+  await expect(page.getByRole("status")).toHaveText(meets(1));
 });
 
 test("places from public maps are small pins, and stand out once someone answers", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("status")).toHaveText(near(TOTAL));
+  await expect(page.getByRole("status")).toHaveText(AROUND);
   const map = page.getByRole("region", { name: "Map", exact: true });
   // Nobody has added anything yet, so every pin is small and no group has a count.
   const quiet = map.locator(".map-pin.quiet");
@@ -315,7 +317,7 @@ test("places from public maps are small pins, and stand out once someone answers
 
   // Both searches find it, even from far out.
   await page.getByRole("searchbox").fill(LISTED_NAME);
-  await expect(page.getByRole("status")).toHaveText(near(1));
+  await expect(page.getByRole("status")).toHaveText(matches(1, LISTED_NAME));
   const card = page.locator(".place-card");
   await expect(card.getByRole("heading", { name: LISTED_NAME })).toBeVisible();
   await expect(card.getByText("From public maps.")).toBeVisible();
@@ -327,11 +329,11 @@ test("places from public maps are small pins, and stand out once someone answers
   await expect(page.getByText("1 of 56 questions answered")).toBeVisible();
   await expect(page).toHaveTitle(`${LISTED_NAME} | Place Compass`);
 
-  // It now stands out without zooming in, and its answers survive losing the file.
-  await page.route("**/data/public-places.json", (route) => route.abort());
+  // It now stands out without zooming in, and its answers show without the database.
+  await page.route(`${DATABASE}*`, (route) => route.abort());
   await page.goto("/");
   await expect(map.locator(`.map-pin:not(.quiet)[data-ids="${LISTED}"]`)).toHaveCount(1);
-  await expect(page.getByRole("status")).toHaveText(near(1));
+  await expect(page.getByRole("status")).toHaveText("1 place around here");
   await expect(map.getByText("Places from public maps couldn’t be loaded")).toBeVisible();
   await page.goto("/community");
   await expect(page.getByText("1 place checked")).toBeVisible();
@@ -339,7 +341,7 @@ test("places from public maps are small pins, and stand out once someone answers
 
 test("the list shows places from public maps a part at a time", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("status")).toHaveText(near(TOTAL));
+  await expect(page.getByRole("status")).toHaveText(AROUND);
   if (await page.getByRole("button", { name: "List", exact: true }).isVisible()) await page.getByRole("button", { name: "List", exact: true }).click();
   const list = page.getByRole("region", { name: "List of places" });
   await expect(list.locator(".tile")).toHaveCount(40);
@@ -363,5 +365,34 @@ test("what was kept for a starter place moves to its public-map place", async ({
   await page.goto("/");
   const map = page.getByRole("region", { name: "Map", exact: true });
   await expect(map.locator('.map-pin:not(.quiet)[data-ids^="ov-9a81a9fd"]')).toHaveCount(1);
-  await expect(page.getByRole("status")).toHaveText(near(TOTAL));
+  await expect(page.getByRole("status")).toHaveText(AROUND);
+});
+
+test("search and the list keep loading from the database", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText(AROUND);
+  const asked: { page: number; near_lon: number }[] = [];
+  page.on("request", (r) => { if (r.url() === `${DATABASE}search_places`) asked.push(r.postDataJSON()); });
+  await page.getByRole("searchbox").fill("restaurant");
+  await expect(page.getByRole("status")).toHaveText(/^\d+ places for “restaurant”$/);
+  if (await page.getByRole("button", { name: "List", exact: true }).isVisible()) await page.getByRole("button", { name: "List", exact: true }).click();
+  const list = page.getByRole("region", { name: "List of places" });
+  await expect(list.locator(".tile")).toHaveCount(40);
+  await list.getByRole("button", { name: /^Show 40 more of/ }).click();
+  await expect(list.locator(".tile")).toHaveCount(80);
+  await expect(list.locator(".tile").nth(40).getByRole("link").first()).toBeFocused();
+  // One request for each page, with the middle of the map rounded to about a kilometer.
+  expect(asked.map(({ page: number, near_lon }) => [number, near_lon])).toEqual([[0, -73.21], [1, -73.21]]);
+  await list.locator(".tile").first().getByRole("link").first().click();
+  await expect(page.getByText(/, VT$/).first()).toBeVisible();
+});
+
+test("without the database, the app says so and keeps working", async ({ page }) => {
+  await page.route(`${DATABASE}*`, (route) => route.abort());
+  await page.goto("/");
+  await expect(page.locator(".map-hint")).toHaveText("Places from public maps couldn’t be loaded");
+  await page.goto(`/places/${LISTED}`);
+  await expect(page.getByRole("heading", { level: 1, name: "This place couldn’t be loaded" })).toBeVisible();
+  await page.goto("/add");
+  await expect(page.getByText("Places couldn’t be loaded, so some may be missing.")).toBeVisible();
 });

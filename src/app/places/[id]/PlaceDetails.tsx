@@ -18,13 +18,12 @@ import { usePhotos } from "@/lib/photos";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, LISTED_ID, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, DAYS, RUBRIC, SOCIALS } from "@/lib/rubric";
-import { removeOwnPlace, useEveryPlace, useReady } from "@/lib/store";
+import { removeOwnPlace, usePlace, useReady } from "@/lib/store";
 
 /** The order follows Queer Era's place page: photos, categories, name, details, then access answers. */
 export function PlaceDetails({ id }: { id: string }) {
-  const { places, needs, listed } = useEveryPlace();
+  const { place, needs, status: listed } = usePlace(id);
   const ready = useReady();
-  const place = places.find((p) => p.id === id);
   const name = place?.name;
   useEffect(() => { if (name) document.title = `${name} | Place Compass`; }, [name]);
   if (!place && LISTED_ID.test(id)) {

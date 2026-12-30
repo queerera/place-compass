@@ -3,11 +3,11 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as LibreMap } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { createMap, LIMITS } from "./createMap";
+import { lastSpot, NEW_ENGLAND } from "@/lib/listed";
+import { createMap } from "./createMap";
 import { Icon } from "./Icon";
 
 export type Spot = [lon: number, lat: number];
-const START: Spot = [-73.2135, 44.4775];
 
 /** Move the map until the pin in the middle is on the entrance. */
 export function LocationPicker({ value, onChange }: { value?: Spot; onChange: (spot: Spot) => void }) {
@@ -24,7 +24,7 @@ export function LocationPicker({ value, onChange }: { value?: Spot; onChange: (s
     (async () => {
       try {
         if (!box.current) return;
-        created = await createMap(box.current, { center: first.current ?? START, zoom: first.current ? 17 : 14.6, title: "Map for choosing the location. Use the arrow keys to move it." });
+        created = await createMap(box.current, { center: first.current ?? [lastSpot().lon, lastSpot().lat], zoom: first.current ? 17 : 14.6, title: "Map for choosing the location. Use the arrow keys to move it." });
         if (gone) return created.remove();
         const now = created;
         let last = now.getCenter();
@@ -51,9 +51,9 @@ export function LocationPicker({ value, onChange }: { value?: Spot; onChange: (s
     setMessage("Finding you…");
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        const [[west, south], [east, north]] = LIMITS;
+        const { west, south, east, north } = NEW_ENGLAND;
         if (coords.longitude < west || coords.longitude > east || coords.latitude < south || coords.latitude > north) {
-          setMessage("You are outside the Burlington area, which is all this test version covers.");
+          setMessage("You are outside New England, which is all this test version covers.");
           return;
         }
         const spot: Spot = [Number(coords.longitude.toFixed(5)), Number(coords.latitude.toFixed(5))];

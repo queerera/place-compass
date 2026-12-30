@@ -35,6 +35,8 @@ export interface Place extends Check {
   type: string;
   icon: PlaceIcon;
   address: string;
+  /** The two letters after the address. Places kept before New England was added have none, and are in Vermont. */
+  state?: string;
   lon: number;
   lat: number;
   /** Set only for places added on this device. */
@@ -49,10 +51,8 @@ export const OWN_ID = /^my-[0-9a-f]{8}$/;
 /** Places from public maps: a numbered OpenStreetMap object or an Overture Maps record. */
 export const LISTED_ID = /^(osm-[nwr]\d+|ov-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 
-export const TOWN = "Burlington, Vermont";
-
 /** What is kept about a public-map place on a device. */
-export type ListedPlace = Pick<Place, "id" | "name" | "type" | "icon" | "address" | "lon" | "lat">;
+export type ListedPlace = Pick<Place, "id" | "name" | "type" | "icon" | "address" | "state" | "lon" | "lat">;
 
 /**
  * The first test version had 33 hand-picked places with short ids. They are now
@@ -83,7 +83,7 @@ export const categoriesOf = (place: Place) => place.own?.categories ?? [place.ty
 /** The address to show and to look up in a directions app. */
 export const fullAddress = (place: Place) =>
   place.own ? place.address
-  : place.address ? `${place.address}, VT` : "No street address listed";
+  : place.address ? `${place.address}, ${place.state ?? "VT"}` : "No street address listed";
 
 export const isAnswered = (value: AnswerValue | undefined) => value !== undefined && value !== "not_set" && value !== "unsure";
 

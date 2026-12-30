@@ -1,26 +1,31 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Pin } from "@/components/Pin";
 import { TownPicture } from "@/components/TownPicture";
-import { isAnswered, openQuestions, TOWN } from "@/lib/places";
+import { lastSpot, metersFrom, useNearby } from "@/lib/listed";
+import { isAnswered, openQuestions } from "@/lib/places";
 import { QUESTIONS } from "@/lib/questions";
-import { useEveryPlace } from "@/lib/store";
+import { useKnown, withPlaces } from "@/lib/store";
 
 /** Places to check in a month. */
 const GOAL = 25;
 
 export default function Page() {
-  const { places, listed } = useEveryPlace();
+  const { places } = useKnown();
+  const [spot] = useState(lastSpot);
+  const { places: near, status } = useNearby(spot);
   const checked = places.filter((p) => isAnswered(p.answers.step_free_entrance)).length;
   const restrooms = places.filter((p) => isAnswered(p.answers.accessible_restroom)).length;
-  const help = places.filter((p) => openQuestions(p).length > 0);
+  const close = [...near].sort((a, b) => metersFrom(spot, a) - metersFrom(spot, b));
+  const help = withPlaces(places.filter((p) => metersFrom(spot, p) < 2000), close).filter((p) => openQuestions(p).length > 0);
   return (
     <div className="page">
       <title>Community | Place Compass</title>
-      <h1>{TOWN}</h1>
-      <section className="town" aria-label="Town progress">
+      <h1>New England</h1>
+      <section className="town" aria-label="Progress">
         <TownPicture share={Math.min(1, checked / GOAL)} />
         <div>
           <strong className="big">{checked} {checked === 1 ? "place" : "places"} checked</strong>
@@ -37,7 +42,7 @@ export default function Page() {
         </div>
       </section>
       <h2>You can help nearby</h2>
-      {help.length === 0 ? <p>{listed === "failed" ? "The places couldn’t be loaded. Please try again later." : "Loading places…"}</p> : (
+      {help.length === 0 ? <p>{status === "failed" ? "The places couldn’t be loaded. Please try again later." : "Loading places…"}</p> : (
         <ul className="plain cards">
           {help.slice(0, 5).map((p) => (
             <li key={p.id} className="card">
@@ -51,7 +56,7 @@ export default function Page() {
           ))}
         </ul>
       )}
-      {help.length > 5 && <Link href="/add" className="button secondary">See all {help.length.toLocaleString("en-US")} places</Link>}
+      {help.length > 5 && <Link href="/add" className="button secondary">See more places</Link>}
     </div>
   );
 }

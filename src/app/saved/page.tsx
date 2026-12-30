@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { PlaceTile } from "@/components/PlaceTile";
-import { useDevice } from "@/lib/store";
+import { useKnown } from "@/lib/store";
 
 export default function Page() {
-  const { places, saved, needs } = useDevice();
+  const { places, saved, needs } = useKnown();
   const list = places.filter((p) => saved.includes(p.id));
   return (
     <div className="page">

@@ -35,7 +35,7 @@ export const PAGES: InfoPage[] = [
       <>
         <h2>Places</h2>
         <p>The starting list of places comes from the <a href="https://overturemaps.org">Overture Maps Foundation</a>, from records by Meta, Microsoft and BrightQuery, under the CDLA Permissive 2.0 license. We edited it by hand.</p>
-        <p>The small dashed pins come straight from public maps and have not been checked here. That list combines © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the Overture Maps Foundation, and is available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>: <a href="/data/public-places.json">download the list</a>. Answers and photos added here are not part of it.</p>
+        <p>The small dashed pins come straight from public maps and have not been checked here. That list combines © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the Overture Maps Foundation, and is available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>: <a href="https://github.com/queerera/place-compass/tree/main/scripts">see how it is made</a>, or write to us for a copy. Answers and photos added here are not part of it.</p>
         <h2>Map</h2>
         <p>The map is © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the Overture Maps Foundation, under the Open Database License. It is drawn with MapLibre.</p>
         <h2>Accessibility questions</h2>
@@ -73,7 +73,7 @@ export const PAGES: InfoPage[] = [
     slug: "privacy", title: "Privacy policy", group: "policy", draft: true,
     body: (
       <>
-        <p>In this test version, what you enter stays on your device. We don’t receive it.</p>
+        <p>In this test version, the places, answers and photos you add stay on your device. We don’t receive them. What you search for, and roughly where you look on the map, goes to our database so it can send back places.</p>
         <h2>What stays on your device</h2>
         <ul>
           <li>Your display name and profile photo</li>
@@ -82,6 +82,9 @@ export const PAGES: InfoPage[] = [
           <li>Your settings</li>
         </ul>
         <p>You can download or clear all of it in Settings. Clearing your browser’s data removes it too.</p>
+        <h2>Searches and the map</h2>
+        <p>The app asks our own database for the places in the part of the map you are looking at, in squares about a kilometer wide. A search sends the words you type and the middle of your map, rounded to about a kilometer. The background map also comes from our storage. We don’t save your searches or connect them to you.</p>
+        <p>Supabase runs our database and storage. Like any host, it receives technical details with each request, such as your IP address, and keeps them in its logs for a short time. Your needs and saved places are never sent.</p>
         <h2>Location</h2>
         <p>We ask for your location only when you tap “Use my location”. It sets the pin for the place you are adding, and your live location isn’t saved or sent to us.</p>
         <h2>Photos</h2>

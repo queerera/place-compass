@@ -1,12 +1,11 @@
-"""Rebuild the Burlington place list and map from Overture Maps.
+"""Rebuild the hand-edited Burlington place list from Overture Maps.
 
-Needs pyarrow and shapely, plus these files saved from an Overture release with
-a bounding box around Burlington: place, segment, water, land_use, division_area.
+Needs pyarrow and shapely, plus place.parquet saved from an Overture release
+with a bounding box around Burlington.
 
-    python scripts/build_burlington.py <folder holding the .parquet files>
+    python scripts/build_burlington.py <folder holding place.parquet>
 
-Places (CDLA Permissive 2.0; Foursquare records would add Apache 2.0) and the map (OpenStreetMap, ODbL)
-have different licenses, so they are written to separate files.
+Places are under CDLA Permissive 2.0. Foursquare records would add Apache 2.0.
 """
 import json
 import pathlib
@@ -14,11 +13,9 @@ import sys
 
 import pyarrow.parquet as pq
 import shapely
-from shapely.geometry import box, mapping
 
 FOLDER = pathlib.Path(sys.argv[1])
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-AREA = box(-73.37, 44.435, -73.165, 44.548)
 
 # Chosen by hand from local guides. Open data often misses closures, so check
 # local news before adding a place. The last value picks the Overture record.
@@ -70,10 +67,6 @@ def rows(name):
     return pq.read_table(FOLDER / f"{name}.parquet").to_pylist()
 
 
-def label(row):
-    return (row["names"] or {}).get("primary")
-
-
 def build_places():
     records = rows("place")
     places = []
@@ -92,52 +85,6 @@ def build_places():
     return places
 
 
-ROADS = {
-    "motorway": "major", "trunk": "major", "primary": "major", "secondary": "main", "tertiary": "main",
-    "residential": "street", "unclassified": "street", "living_street": "street", "pedestrian": "walk",
-    "cycleway": "path", "path": "path",
-}
-GREEN = {("park", "park"), ("protected", "nature_reserve"), ("cemetery", "cemetery"), ("recreation", "recreation_ground")}
-
-
-def build_map():
-    features = []
-
-    def add(shape, kind, name, tolerance):
-        shape = shapely.set_precision(shape.simplify(tolerance).intersection(AREA), 0.00001)
-        if shape.is_empty:
-            return
-        properties = {"kind": kind}
-        if name:
-            properties["name"] = name
-        features.append({"type": "Feature", "properties": properties, "geometry": mapping(shape)})
-        # One label per place. Labeling the shape itself repeats the name on every map tile.
-        if name and kind in ("water", "green"):
-            spot = shapely.set_precision(shape.representative_point(), 0.00001)
-            features.append({"type": "Feature", "properties": {"kind": f"{kind}-name", "name": name}, "geometry": mapping(spot)})
-
-    for row in rows("water"):
-        shape = shapely.from_wkb(row["geometry"])
-        if shape.geom_type in ("Polygon", "MultiPolygon") and row["class"] in ("lake", "river", "pond", "water", "oxbow"):
-            add(shape, "water", label(row), 0.00004)
-    for row in rows("land_use"):
-        shape = shapely.from_wkb(row["geometry"])
-        if (row["subtype"], row["class"]) in GREEN and shape.geom_type in ("Polygon", "MultiPolygon"):
-            add(shape, "green", label(row), 0.00003)
-    streets = {}
-    for row in rows("segment"):
-        if any(source["dataset"] != "OpenStreetMap" for source in row["sources"]):
-            continue
-        kind = "rail" if row["subtype"] == "rail" else ROADS.get(row["class"])
-        if kind:
-            streets.setdefault((kind, label(row)), []).append(shapely.from_wkb(row["geometry"]))
-    for (kind, name), shapes in streets.items():
-        add(shapely.line_merge(shapely.union_all(shapes)), kind, name, 0.00002)
-    return {"type": "FeatureCollection", "features": features}
-
-
 places = build_places()
 (ROOT / "src/data/burlington.json").write_text(json.dumps(places, ensure_ascii=False, indent=2) + "\n")
-city_map = build_map()
-(ROOT / "public/map/burlington.geojson").write_text(json.dumps(city_map, ensure_ascii=False, separators=(",", ":")))
-print(len(places), "places,", len(city_map["features"]), "map features")
+print(len(places), "places")

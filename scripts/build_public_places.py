@@ -373,7 +373,7 @@ def main():
     rows = [[p["id"], p["name"], p["type"], p["icon"], ", ".join(filter(None, [p["address"], p["town"]])) if p["address"] else "", p["lon"], p["lat"]] for p in kept]
     text = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n[")
     (ROOT / "public/data").mkdir(exist_ok=True)
-    (ROOT / "public/data/public-places.json").write_text(text + "\n", encoding="utf-8")
+    (ROOT / "tests/fixtures/places.json").write_text(text + "\n", encoding="utf-8")
 
 
 main()

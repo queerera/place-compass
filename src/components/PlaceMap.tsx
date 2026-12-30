@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as LibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { lastSpot, setLastSpot, START, type Bounds, type Spot } from "@/lib/listed";
 import type { Place } from "@/lib/places";
 import { createMap } from "./createMap";
 import { Icon } from "./Icon";
@@ -16,6 +17,9 @@ const QUIET_DISTANCE = 38;
 const QUIET_MOST = 120;
 /** From this zoom, about four blocks across on a phone, every place from public maps can appear. */
 const CLOSE_ZOOM = 16;
+/** What the map shows: its middle, and its edges once it is close enough for every place. */
+export interface View { middle: Spot; close?: Bounds }
+const at = ({ lon, lat, zoom }: Spot) => ({ center: [lon, lat] as [number, number], zoom });
 
 interface Group { places: Place[]; lon: number; lat: number }
 
@@ -35,9 +39,6 @@ function groupPlaces(map: LibreMap, places: Place[]): Group[] {
   }
   return groups;
 }
-
-/** Close enough to show the places from public maps right away. */
-const START = { center: [-73.2128, 44.4778] as [number, number], zoom: 16.2 };
 
 /** Controls that float over the map. */
 const COVERS = ".explore-tools .search, .filter-button, .view-switch, .map-buttons button, .map-credit";
@@ -65,7 +66,7 @@ function quietPins(map: LibreMap, quiet: Place[], groups: Group[], selectedId: s
   return shown;
 }
 
-export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId, onSelect, onBackground, describe }: {
+export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId, onSelect, onBackground, onView, describe }: {
   /** Places people have added something to. They stand out, and groups count only these. */
   places: Place[];
   /** Places nobody has added anything to, shown as small pins. */
@@ -80,6 +81,8 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
   onSelect: (id: string) => void;
   /** Called when someone taps the map itself. Without it, the tap centers the map. */
   onBackground?: () => void;
+  /** Called when the map has stopped somewhere. */
+  onView: (view: View) => void;
   describe: (place: Place) => string;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -90,7 +93,8 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
   const layer = useRef<HTMLUListElement>(null);
   const focusNext = useRef<string[] | null>(null);
   const background = useRef(onBackground);
-  useEffect(() => { background.current = onBackground; });
+  const viewed = useRef(onView);
+  useEffect(() => { background.current = onBackground; viewed.current = onView; });
 
   useEffect(() => {
     let created: LibreMap | undefined;
@@ -98,13 +102,23 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
     (async () => {
       try {
         if (!box.current) return;
-        created = await createMap(box.current, { ...START, title: "Map of Burlington. Every place on it is also in the list." });
+        created = await createMap(box.current, { ...at(lastSpot()), title: "Map of New England. The places on it are also in the list." });
         if (gone) return created.remove();
         const now = created;
         // Regroup pins a few times during a zoom, and once when the map stops.
         now.on("zoom", () => setZoomStep(Math.round(now.getZoom() * 4)));
-        now.on("moveend", () => setStops((n) => n + 1));
-        now.on("resize", () => setStops((n) => n + 1));
+        const stopped = () => {
+          setStops((n) => n + 1);
+          if (!now.getContainer().clientWidth) return; // Behind the list on a phone.
+          const { lng: lon, lat } = now.getCenter();
+          const middle = { lon, lat, zoom: now.getZoom() };
+          const edges = now.getBounds();
+          setLastSpot(middle);
+          viewed.current({ middle, close: middle.zoom >= CLOSE_ZOOM ? { west: edges.getWest(), south: edges.getSouth(), east: edges.getEast(), north: edges.getNorth() } : undefined });
+        };
+        now.on("moveend", stopped);
+        now.on("resize", stopped);
+        stopped();
         // Tapping a spot centers it, so nobody has to drag.
         now.on("click", (e) => (background.current ? background.current() : now.easeTo({ center: e.lngLat })));
         setMap(now);
@@ -156,7 +170,7 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
     // Leave room for the search box, which floats over the map on phones.
     const top = map.getContainer().clientWidth < 720 ? 150 : 76;
     const tall = map.getContainer().clientHeight > 420;
-    map.fitBounds(boundsOf(list), { padding: tall ? { top, bottom: 60, left: 44, right: 72 } : 40, maxZoom: list.length === 1 ? 16.5 : 18.5 });
+    map.fitBounds(boundsOf(list), { padding: tall ? { top, bottom: 60, left: 44, right: 72 } : 40, maxZoom: list.length === 1 ? 16.5 : 18.5, maxDuration: 1500 /* A longer flight becomes a jump. */ });
   }, [map]);
 
   // When a search or filter changes the list, show what is left.
@@ -167,8 +181,8 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
   useEffect(() => {
     if (!map || fitKey === lastKey.current) return;
     lastKey.current = fitKey;
-    fit(latest.current.wide);
-  }, [map, fitKey, fit]);
+    if (narrowed) fit(latest.current.wide);
+  }, [map, fitKey, fit, narrowed]);
 
   // Move a chosen pin out from under the card or the search box.
   useEffect(() => {
@@ -230,7 +244,7 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId,
         <div className="map-buttons">
           <button type="button" aria-label="Zoom in" onClick={() => map.zoomIn()}><Icon name="plus" /></button>
           <button type="button" aria-label="Zoom out" onClick={() => map.zoomOut()}><Icon name="minus" /></button>
-          <button type="button" aria-label={narrowed ? "Show all matches" : "Go back to the start"} onClick={() => (narrowed ? fit(wide) : map.easeTo(START))}><Icon name="all" /></button>
+          <button type="button" aria-label={narrowed ? "Show all matches" : "Go back to the start"} onClick={() => (narrowed ? fit(wide) : map.easeTo(at(START)))}><Icon name="all" /></button>
         </div>
       )}
     </div>

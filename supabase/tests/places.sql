@@ -20,6 +20,10 @@ begin
   select * into r from search_places('joe''s diner 2'); assert r.name like 'Joe’s Diner 2%', 'quotes';
   select count(*), max(total) into r from search_places('main st', 1); assert r.count = 40 and r.max > 300000, 'paging';
   select * into r from search_places('main st'); assert r.name like 'Main Street%', 'names first';
+  select array_agg(d) into r from (select extensions.st_distancesphere(extensions.st_makepoint(lon, lat), extensions.st_makepoint(-73.2, 44.5)) d
+    from search_places('harbor clinic', 0, -73.2, 44.5)) x;
+  assert r.array_agg = (select array_agg(d order by d) from unnest(r.array_agg) d) and r.array_agg[40] < 50000, 'nearest first';
+  select * into r from search_places('main st', 0, -73.2, 44.5); assert r.name like 'Main Street%', 'names before distance';
   assert not exists (select from search_places('%%')), 'wildcards are plain text';
   assert not exists (select from search_places('DUPLICATE')), 'replaced places are hidden';
   select * into r from get_place('osm-n5');

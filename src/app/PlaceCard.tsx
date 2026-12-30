@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { AnswerRow } from "@/components/AnswerRow";
+import { AnswerMark, AnswerRow } from "@/components/AnswerRow";
 import { CategoryPills } from "@/components/CategoryPills";
 import { DirectionsLink } from "@/components/DirectionsLink";
 import { Icon } from "@/components/Icon";
@@ -10,14 +10,16 @@ import { PlaceArt } from "@/components/PlaceTile";
 import { SaveButton } from "@/components/SaveButton";
 import { useSwipeDown } from "@/components/useSwipeDown";
 import { showDay } from "@/lib/dates";
+import { useOsmFacts } from "@/lib/osmFacts";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, type Place } from "@/lib/places";
-import { CARD_QUESTIONS } from "@/lib/questions";
+import { ANSWER_LABELS, CARD_QUESTIONS } from "@/lib/questions";
 
 /** The card over the map. The layout follows Queer Era's map card. */
 export function PlaceCard({ place, sharing, onSelect, onClose }: { place: Place; sharing: Place[]; onSelect: (id: string) => void; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   useSwipeDown(card, onClose);
   const verified = lastVerified(place);
+  const osm = useOsmFacts(place.id);
   return (
     <div ref={card} className="sheet place-card">
       <span className="grabber" aria-hidden="true" />
@@ -42,6 +44,13 @@ export function PlaceCard({ place, sharing, onSelect, onClose }: { place: Place;
           <p className="quiet">{answerSummary(place)}{verified && `. Last verified ${showDay(verified)}.`}</p>
         </>
       ) : <p>No answers yet. <Link href={`/add?place=${place.id}`} className="tap">Add the first ones</Link></p>}
+      {osm && (
+        <div className="osm">
+          <h3>From OpenStreetMap, not checked here</h3>
+          <ul className="plain">{osm.facts.slice(0, 4).map(({ key, label, value }) => <li key={key} className="answer-row"><AnswerMark value={value} /><span className="grow">{label}</span><strong>{ANSWER_LABELS[value]}</strong></li>)}</ul>
+          <p><Link href={`/places/${place.id}#osm-title`} className="tap">About these facts</Link></p>
+        </div>
+      )}
       {place.listed && !hasAnswers(place) && <p className="quiet">From public maps. It may have moved or closed.</p>}
       {sharing.length > 0 && (
         <div>

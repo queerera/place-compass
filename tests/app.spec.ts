@@ -396,3 +396,74 @@ test("without the database, the app says so and keeps working", async ({ page })
   await page.goto("/add");
   await expect(page.getByText("Places couldn’t be loaded, so some may be missing.")).toBeVisible();
 });
+
+/** The one nearest to where the map opens, so it is on the screen. */
+const away = (r: (typeof ROWS)[number]) => Math.hypot((r[5] + 73.2128) * 0.71, r[6] - 44.4778);
+const OSM_ROW = ROWS.filter((r) => /^osm-[nwr]\d+$/.test(r[0]) && once(r)).sort((a, b) => away(a) - away(b))[0];
+const OSM_FILE = `**/openstreetmap/${OSM_ROW[0].slice(-2)}.json`;
+const giveFacts = async (page: Page) => {
+  const [id, name, type, icon, , lon, lat] = OSM_ROW;
+  await page.route(OSM_FILE, (route) => route.fulfill({ json: { [id.slice(4)]: { edited: "2024-05-06", facts: { wheelchair: "sometimes", has_restrooms: "yes", cash_payment: "no", made_up: "yes" }, note: "One low step at the front" } } }));
+  await page.route("**/openstreetmap/map.json", (route) => route.fulfill({ json: [[id.slice(4), name, type, icon, "", "Burlington", "VT", lon, lat, "sometimes", 1, 0, 0]] }));
+};
+
+test("OpenStreetMap facts have their own box and never count as answers", async ({ page }) => {
+  const [id] = OSM_ROW;
+  await giveFacts(page);
+  await page.goto(`/places/${id}`);
+  const box = page.getByRole("region", { name: "From OpenStreetMap" });
+  await expect(box.getByRole("listitem")).toHaveText([/^Wheelchair access: Sometimes/, /^Has Restrooms: Yes/, /^Cash Payment Accepted: No/]);
+  await expect(box.getByText("last edited May 6, 2024")).toBeVisible();
+  await expect(box.getByText("“One low step at the front”")).toBeVisible();
+  await expect(page.locator(".hero-empty img")).toHaveAttribute("src", /-sometimes-restroom-unchecked\.svg$/);
+  await expect(page.getByText("No answers yet")).toBeVisible();
+  await expect(page.getByText("Not verified yet")).toBeVisible();
+  await noViolations(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // Without the file, the page still works.
+  await page.route(OSM_FILE, (route) => route.abort());
+  await page.reload();
+  await expect(page.getByText("No answers yet")).toBeVisible();
+  await expect(box).toHaveCount(0);
+});
+
+test("the map shows OpenStreetMap facts on dashed pins, outside groups and filters", async ({ page }) => {
+  const [id, name] = OSM_ROW;
+  await giveFacts(page);
+  await page.goto("/");
+  const map = page.getByRole("region", { name: "Map", exact: true });
+  const pin = map.locator(`.map-pin[data-ids="${id}"]`);
+  // It stands out before the map is close enough for unknown places, and no group counts it.
+  await expect(map.locator(".map-pin.quiet").first()).toBeVisible();
+  for (let i = 0; i < 2; i++) { await map.getByRole("button", { name: "Zoom out" }).click(); await page.waitForTimeout(600); }
+  await expect(map.locator(".map-pin.quiet")).toHaveCount(0);
+  await expect(pin).toHaveClass("map-pin facts");
+  await expect(pin.locator("img")).toHaveAttribute("src", /-sometimes-restroom-unchecked\.svg$/);
+  await expect(pin).toHaveAccessibleName(/Not checked here\. OpenStreetMap says: Wheelchair access: Sometimes\. Has restrooms$/);
+  await expect(map.locator(".map-group")).toHaveCount(0);
+  await pin.focus();
+  await page.keyboard.press("Enter");
+  const card = page.locator(".place-card");
+  await expect(card.getByRole("heading", { name: "From OpenStreetMap, not checked here" })).toBeVisible();
+  await expect(card.getByRole("listitem").filter({ hasText: "Wheelchair access" })).toContainText("Sometimes");
+  await noViolations(page);
+  await card.getByRole("link", { name: "About these facts" }).click();
+  await expect(page.getByRole("region", { name: "From OpenStreetMap" }).getByRole("heading")).toBeInViewport();
+
+  await page.goto("/");
+  await page.getByRole("searchbox").fill(name);
+  await expect(pin).toHaveClass("map-pin facts");
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByRole("checkbox", { name: "Has restrooms" }).check();
+  await expect(page.getByRole("button", { name: "Show 0 places" })).toBeVisible();
+
+  // Someone's own answer replaces all of OpenStreetMap's on the pin.
+  await page.goto(`/add?place=${id}`);
+  await tap(page, "Step-Free Entrance", 1, "Yes");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("link", { name: `See ${name}` }).click();
+  await page.goto("/");
+  await expect(pin).toHaveClass("map-pin");
+  await expect(pin.locator("img")).toHaveAttribute("src", /-step-free\.svg$/);
+});

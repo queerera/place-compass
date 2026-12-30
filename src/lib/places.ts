@@ -1,5 +1,5 @@
 import burlington from "@/data/burlington.json";
-import { QUESTIONS, type Answers, type AnswerValue, type QuestionKey } from "./questions";
+import { ANSWER_LABELS, QUESTIONS, type Answer, type Answers, type AnswerValue, type QuestionKey } from "./questions";
 import { CAPACITY, RUBRIC_KEYS, type Hours } from "./rubric";
 
 export type PlaceIcon = "cafe" | "food" | "shop" | "arts" | "library" | "park" | "clinic" | "community" | "transit";
@@ -43,7 +43,11 @@ export interface Place extends Check {
   own?: OwnPlace;
   /** Set for places listed straight from public maps, which nobody here has reviewed. */
   listed?: boolean;
+  /** What OpenStreetMap says, for the pin only. Nobody here has checked it, so it is never an answer. */
+  osm?: OsmPin;
 }
+
+export interface OsmPin { wheelchair?: Answer; restroom: boolean; accessible: boolean; allGender: boolean }
 
 /** Places added on this device. Real places never have ids like this. */
 export const OWN_ID = /^my-[0-9a-f]{8}$/;
@@ -139,10 +143,15 @@ export const sameSpot = (place: Place, places: readonly Place[]) =>
 
 /**
  * Pin picture. The shape shows the step-free answer and the badge shows the
- * restroom answers, so neither relies on color alone.
+ * restroom answers, so neither relies on color alone. A dashed outline means
+ * nobody here has checked it: either nothing is known, or OpenStreetMap says so.
  */
 export function pinSrc(place: Place): string {
-  const { answers: a } = place;
+  const osm = osmPin(place);
+  const a: Answers = osm ? {
+    step_free_entrance: osm.wheelchair, has_restrooms: osm.restroom ? "yes" : undefined,
+    accessible_restroom: osm.accessible ? "yes" : undefined, all_gender_restrooms: osm.allGender ? "yes" : undefined,
+  } : place.answers;
   const shape =
     a.step_free_entrance === "yes" ? "step-free"
     : a.step_free_entrance === "sometimes" ? "sometimes"
@@ -154,5 +163,12 @@ export function pinSrc(place: Place): string {
     if (a.accessible_restroom === "yes") restroom += "-accessible";
     if (a.all_gender_restrooms === "yes") restroom += "-all-gender";
   }
-  return `/pins/${place.icon}-${shape}${restroom}.svg`;
+  return `/pins/${place.icon}-${shape}${restroom}${osm && shape !== "unknown" ? "-unchecked" : ""}.svg`;
 }
+
+/** OpenStreetMap's facts for the pin. People's answers replace all of them, so a pin never mixes the two. */
+export const osmPin = (place: Place) => (hasAnswers(place) ? undefined : place.osm);
+
+/** The same facts in words. */
+export const describeOsm = ({ wheelchair, restroom, accessible, allGender }: OsmPin) =>
+  [wheelchair && `Wheelchair access: ${ANSWER_LABELS[wheelchair]}`, restroom && "Has restrooms", accessible && "Accessible restroom", allGender && "All-gender restroom"].filter(Boolean).join(". ");

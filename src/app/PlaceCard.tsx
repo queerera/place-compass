@@ -14,7 +14,7 @@ import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, typ
 import { CARD_QUESTIONS } from "@/lib/questions";
 
 /** The card over the map. The layout follows Queer Era's map card. */
-export function PlaceCard({ place, onClose }: { place: Place; onClose: () => void }) {
+export function PlaceCard({ place, sharing, onSelect, onClose }: { place: Place; sharing: Place[]; onSelect: (id: string) => void; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   useSwipeDown(card, onClose);
   const verified = lastVerified(place);
@@ -42,6 +42,13 @@ export function PlaceCard({ place, onClose }: { place: Place; onClose: () => voi
           <p className="quiet">{answerSummary(place)}{verified && `. Last verified ${showDay(verified)}.`}</p>
         </>
       ) : <p>No answers yet. <Link href={`/add?place=${place.id}`} className="tap">Add the first ones</Link></p>}
+      {place.listed && !hasAnswers(place) && <p className="quiet">From public maps. It may have moved or closed.</p>}
+      {sharing.length > 0 && (
+        <div>
+          <h3>Also at this spot</h3>
+          <ul className="plain">{sharing.map((p) => <li key={p.id}><button type="button" className="text-button" onClick={() => onSelect(p.id)}>{p.name}</button></li>)}</ul>
+        </div>
+      )}
     </div>
   );
 }

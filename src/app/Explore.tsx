@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { PlaceMap } from "@/components/PlaceMap";
-import { PlaceTile } from "@/components/PlaceTile";
-import { hasAnswers, searchPlaces, type Place } from "@/lib/places";
+import { PlaceList } from "@/components/PlaceList";
+import { useAllPhotos } from "@/lib/photos";
+import { hasAnswers, sameSpot, searchPlaces, type Place } from "@/lib/places";
 import { ANSWER_LABELS, CARD_QUESTIONS, type QuestionKey } from "@/lib/questions";
-import { useDevice } from "@/lib/store";
+import { isEnriched, useEveryPlace } from "@/lib/store";
 import { FilterSheet } from "./FilterSheet";
 import { PlaceCard } from "./PlaceCard";
 
@@ -14,7 +15,8 @@ const describe = (p: Place) =>
   hasAnswers(p) ? CARD_QUESTIONS.map((q) => `${q.label}: ${ANSWER_LABELS[p.answers[q.key] ?? "not_set"]}`).join(". ") : "No answers yet";
 
 export function Explore() {
-  const { places, needs, prefs } = useDevice();
+  const { places, needs, prefs, listed } = useEveryPlace();
+  const photos = useAllPhotos();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<QuestionKey[]>([]);
   const [useNeeds, setUseNeeds] = useState(false);
@@ -26,7 +28,18 @@ export function Explore() {
 
   const wanted = new Set([...filters, ...(useNeeds ? needs : [])]);
   const meets = (p: Place) => [...wanted].every((key) => p.answers[key] === "yes");
-  const shown = searchPlaces(places, query).filter(meets);
+  const wantedKey = [...wanted].join(" ");
+  const shown = useMemo(
+    () => searchPlaces(places, query).filter((p) => !wantedKey || wantedKey.split(" ").every((key) => p.answers[key] === "yes")),
+    [places, query, wantedKey],
+  );
+  // Places people have added something to stand out. The rest are small pins, left out of the group counts.
+  const [standing, quiet] = useMemo(() => {
+    const withPhotos = new Set(photos?.map((photo) => photo.placeId));
+    const stands = (p: Place) => isEnriched(p, withPhotos);
+    return [shown.filter(stands), shown.filter((p) => !stands(p))];
+  }, [shown, photos]);
+  const narrowed = Boolean(query.trim() || wantedKey);
   const selected = shown.find((p) => p.id === selectedId);
   const active = filters.length + (useNeeds && needs.length ? 1 : 0);
 
@@ -57,6 +70,7 @@ export function Explore() {
   const nothing = (
     <div className="empty">
       <p>{wanted.size > 0 ? "No places match. Most places don’t have answers yet, so filters may hide places that would work for you." : "No places match your search."}</p>
+      {listed === "failed" && <p>Places from public maps couldn’t be loaded, so some may be missing.</p>}
       <button type="button" className="button secondary" onClick={() => { setQuery(""); clearFilters(); }}>Show all places</button>
     </div>
   );
@@ -77,7 +91,7 @@ export function Explore() {
           </button>
         </div>
         <div className="count-row">
-          <p role="status">{shown.length} {shown.length === 1 ? "place" : "places"} in Burlington</p>
+          <p role="status">{shown.length.toLocaleString("en-US")} {shown.length === 1 ? "place" : "places"} near Burlington</p>
           <button type="button" className="view-switch" onClick={() => setView(view === "map" ? "list" : "map")}>
             <Icon name={view === "map" ? "list" : "map"} size={22} />
             {view === "map" ? "List" : "Map"}
@@ -86,17 +100,19 @@ export function Explore() {
       </div>
 
       <section className="explore-list" aria-label="List of places">
-        {shown.length === 0 ? nothing : (
-          <ul className="plain tiles">{shown.map((p) => <PlaceTile key={p.id} place={p} />)}</ul>
-        )}
+        {shown.length === 0 ? nothing : <PlaceList key={`${query}|${wantedKey}`} places={narrowed ? shown : [...standing, ...quiet]} />}
       </section>
 
       <section ref={mapArea} className="explore-map" aria-label="Map">
-        <PlaceMap places={shown} selectedId={selected?.id} onSelect={setSelectedId} onBackground={selected ? closeCard : undefined} describe={describe} />
+        <PlaceMap
+          places={standing} quiet={quiet} narrowed={narrowed} fitKey={`${query.trim()}|${wantedKey}|${narrowed && listed}`}
+          hint={listed === "failed" ? "Places from public maps couldn’t be loaded" : "Zoom in to see more places"}
+          selectedId={selected?.id} onSelect={setSelectedId} onBackground={selected ? closeCard : undefined} describe={describe}
+        />
         <div className="map-foot">
           <p className="map-credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a></p>
           <div aria-live="polite">
-            {selected && <PlaceCard key={selected.id} place={selected} onClose={closeCard} />}
+            {selected && <PlaceCard key={selected.id} place={selected} sharing={sameSpot(selected, shown)} onSelect={setSelectedId} onClose={closeCard} />}
             {shown.length === 0 && <div className="sheet place-card">{nothing}</div>}
           </div>
         </div>

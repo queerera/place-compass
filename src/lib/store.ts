@@ -2,8 +2,9 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { isDay } from "./dates";
+import { findListed, useListed } from "./listed";
 import { clearPhotos } from "./photos";
-import { OWN_ID, placeFromOwn, PLACES, type Check, type OwnPlace } from "./places";
+import { hasAnswers, LISTED_ID, OWN_ID, placeFromOwn, PLACES, type Check, type OwnPlace, type Place, type PlaceIcon } from "./places";
 import { ANSWERS, QUESTIONS, type Answer, type QuestionKey } from "./questions";
 import { ALIGNMENTS, CAPACITY, CATEGORIES, DAYS, RUBRIC_KEYS, SOCIALS, type DayHours, type Hours } from "./rubric";
 
@@ -16,10 +17,14 @@ export interface DeviceState {
   needs: QuestionKey[];
   checks: Record<string, Check>;
   added: OwnPlace[];
+  /** Copies of the public-map places someone saved or answered, so a new map file can’t lose them. */
+  kept: ListedPlace[];
   /** The display name on the profile page. */
   name?: string;
   prefs: Prefs;
 }
+
+export type ListedPlace = Pick<Place, "id" | "name" | "type" | "icon" | "address" | "lon" | "lat">;
 
 export const TEXT_SIZES = [
   { value: "normal", label: "Normal" },
@@ -40,7 +45,7 @@ export const MAX_NAME = 40;
 
 const STORAGE_KEY = "place-compass:v1";
 const PREFS: Prefs = { text: "normal", start: "map", directions: "google" };
-const EMPTY: DeviceState = { saved: [], needs: [], checks: {}, added: [], prefs: PREFS };
+const EMPTY: DeviceState = { saved: [], needs: [], checks: {}, added: [], kept: [], prefs: PREFS };
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cached: DeviceState = EMPTY;
@@ -108,6 +113,14 @@ function parseOwn(value: unknown): OwnPlace | undefined {
   };
 }
 
+const ICONS: readonly PlaceIcon[] = ["cafe", "food", "shop", "arts", "library", "park", "clinic", "community", "transit"];
+
+function parseListed(value: unknown): ListedPlace | undefined {
+  const { id, name, type, icon, address, lon, lat } = record(value);
+  if (typeof id !== "string" || !LISTED_ID.test(id) || !text(name) || typeof lon !== "number" || typeof lat !== "number") return undefined;
+  return { id, name: text(name)!, type: text(type) ?? "Place", icon: ICONS.find((i) => i === icon) ?? "community", address: text(address) ?? "", lon, lat };
+}
+
 function parsePrefs(value: unknown): Prefs {
   const data = record(value);
   return {
@@ -123,7 +136,8 @@ export function parseState(raw: string | null): DeviceState {
   try {
     const data = record(JSON.parse(raw));
     const added = Array.isArray(data.added) ? data.added.map(parseOwn).filter((p) => p !== undefined) : [];
-    const known = new Set([...PLACES, ...added].map((p) => p.id));
+    const kept = Array.isArray(data.kept) ? data.kept.map(parseListed).filter((p) => p !== undefined) : [];
+    const known = new Set([...PLACES, ...added, ...kept].map((p) => p.id));
     // The first test version kept bare answers, with no dates.
     const old = Object.entries(record(data.answers)).map(([id, answers]) => [id, { answers }] as const);
     const checks = [...old, ...Object.entries(record(data.checks))].filter(([id]) => known.has(id)).map(([id, check]) => [id, parseCheck(check)]);
@@ -132,6 +146,7 @@ export function parseState(raw: string | null): DeviceState {
       needs: Array.isArray(data.needs) ? data.needs.filter(isQuestion) : [],
       checks: Object.fromEntries(checks),
       added,
+      kept,
       name: text(data.name)?.slice(0, MAX_NAME),
       prefs: parsePrefs(data.prefs),
     };
@@ -178,7 +193,19 @@ function subscribe(listener: () => void) {
 const toggle = <T,>(list: T[], item: T) =>
   list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
 
-export const toggleSaved = (id: string) => write({ ...read(), saved: toggle(read().saved, id) });
+/** Keep a copy of each public-map place that is saved or has answers, and drop the others. */
+function withKept(state: DeviceState): DeviceState {
+  const ids = [...new Set([...state.saved, ...Object.keys(state.checks)])].filter((id) => LISTED_ID.test(id));
+  const kept = ids.map((id) => {
+    const place = findListed(id) ?? state.kept.find((p) => p.id === id);
+    if (!place) return undefined;
+    const { name, type, icon, address, lon, lat } = place;
+    return { id, name, type, icon, address, lon, lat };
+  });
+  return { ...state, kept: kept.filter((p) => p !== undefined) };
+}
+
+export const toggleSaved = (id: string) => write(withKept({ ...read(), saved: toggle(read().saved, id) }));
 export const toggleNeed = (key: QuestionKey) => write({ ...read(), needs: toggle(read().needs, key) });
 
 export const setName = (name: string) => write({ ...read(), name: name.trim().slice(0, MAX_NAME) || undefined });
@@ -186,11 +213,11 @@ export const setPrefs = (change: Partial<Prefs>) => write({ ...read(), prefs: { 
 
 export function savePlace(id: string, check: Check, own?: OwnPlace) {
   const state = read();
-  write({
+  write(withKept({
     ...state,
     checks: { ...state.checks, [id]: check },
     added: own ? [...state.added.filter((p) => p.id !== id), own] : state.added,
-  });
+  }));
 }
 
 export async function removeOwnPlace(id: string) {
@@ -216,8 +243,24 @@ export const useReady = () => useSyncExternalStore(nothing, () => true, () => fa
 export function useDevice() {
   const state = useSyncExternalStore(subscribe, read, () => EMPTY);
   const places = useMemo(
-    () => [...PLACES, ...state.added.map(placeFromOwn)].map((place) => ({ ...place, ...state.checks[place.id] })),
-    [state.added, state.checks],
+    () => [...PLACES, ...state.added.map(placeFromOwn), ...state.kept.map((p): Place => ({ ...p, listed: true, answers: {}, dates: {} }))]
+      .map((place) => ({ ...place, ...state.checks[place.id] })),
+    [state.added, state.kept, state.checks],
   );
   return { ...state, places };
 }
+
+/** Everything in useDevice, plus every place from public maps once that list has loaded. */
+export function useEveryPlace() {
+  const device = useDevice();
+  const listed = useListed();
+  const places = useMemo(() => {
+    const here = new Set(device.places.map((p) => p.id));
+    return [...device.places, ...listed.places.filter((p) => !here.has(p.id))];
+  }, [device.places, listed.places]);
+  return { ...device, places, listed: listed.status };
+}
+
+/** Whether people have added something about a place: answers, notes, photos, or the place itself. */
+export const isEnriched = (place: Place, withPhotos: ReadonlySet<string>) =>
+  Boolean(place.own) || hasAnswers(place) || Boolean(place.notes) || withPhotos.has(place.id);

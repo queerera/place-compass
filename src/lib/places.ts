@@ -39,10 +39,15 @@ export interface Place extends Check {
   lat: number;
   /** Set only for places added on this device. */
   own?: OwnPlace;
+  /** Set for places listed straight from public maps, which nobody here has reviewed. */
+  listed?: boolean;
 }
 
 /** Places added on this device. Real places never have ids like this. */
 export const OWN_ID = /^my-[0-9a-f]{8}$/;
+
+/** Places from public maps: a numbered OpenStreetMap object or an Overture Maps record. */
+export const LISTED_ID = /^(osm-[nwr]\d+|ov-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 
 export const TOWN = "Burlington, Vermont";
 
@@ -70,7 +75,10 @@ export function placeFromOwn(own: OwnPlace): Place {
 export const categoriesOf = (place: Place) => place.own?.categories ?? [place.type];
 
 /** The address to show and to look up in a directions app. */
-export const fullAddress = (place: Place) => (place.own ? place.address : `${place.address}, Burlington, VT`);
+export const fullAddress = (place: Place) =>
+  place.own ? place.address
+  : place.listed ? (place.address ? `${place.address}, VT` : "No street address listed")
+  : `${place.address}, Burlington, VT`;
 
 export const isAnswered = (value: AnswerValue | undefined) => value !== undefined && value !== "not_set" && value !== "unsure";
 
@@ -98,10 +106,27 @@ export function lastVerified(place: Check): string | undefined {
 const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’]/g, "'").toLowerCase();
 
+const searchable = new Map<string, { from: string; name: string; all: string }>();
+/** Thousands of places are searched on every key press, so their plain text is kept. */
+function searchText(place: Place) {
+  const from = `${place.name} ${place.type} ${place.address}`;
+  let kept = searchable.get(place.id);
+  if (kept?.from !== from) searchable.set(place.id, kept = { from, name: plain(place.name), all: plain(from) });
+  return kept!;
+}
+
+/** Matches on the name come first. */
 export function searchPlaces(places: readonly Place[], query: string): Place[] {
   const text = plain(query.trim());
-  return places.filter((p) => plain(`${p.name} ${p.type} ${p.address}`).includes(text));
+  if (!text) return [...places];
+  const found = places.filter((p) => searchText(p).all.includes(text));
+  const inName = (p: Place) => searchText(p).name.includes(text);
+  return [...found.filter(inName), ...found.filter((p) => !inName(p))];
 }
+
+/** Other places at the same spot, such as shops sharing one door. Their pins cover each other at any zoom. */
+export const sameSpot = (place: Place, places: readonly Place[]) =>
+  places.filter((p) => p.id !== place.id && Math.hypot((p.lon - place.lon) * 79400, (p.lat - place.lat) * 111200) < 6);
 
 /**
  * Pin picture. The shape shows the step-free answer and the badge shows the

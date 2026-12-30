@@ -70,7 +70,7 @@ const asText = (blob: Blob) => new Promise<string>((resolve, reject) => {
 });
 
 function YourData() {
-  const { saved, needs, checks, added, name, prefs } = useDevice();
+  const { saved, needs, checks, added, kept, name, prefs } = useDevice();
   const photos = useAllPhotos();
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState("");
@@ -78,7 +78,7 @@ function YourData() {
   const download = async () => {
     try {
       const pictures = await Promise.all((photos ?? []).map(async ({ blob, ...photo }) => ({ ...photo, picture: await asText(blob) })));
-      const file = new Blob([JSON.stringify({ name, saved, needs, prefs, checks, added, photos: pictures }, null, 2)], { type: "application/json" });
+      const file = new Blob([JSON.stringify({ name, saved, needs, prefs, checks, added, kept, photos: pictures }, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(file);
       Object.assign(document.createElement("a"), { href: url, download: "place-compass-my-data.json" }).click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);

@@ -4,17 +4,18 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
-import { PlaceTile } from "@/components/PlaceTile";
-import { countAnswers, searchPlaces, type Place } from "@/lib/places";
-import { useDevice, useReady } from "@/lib/store";
+import { PlaceList } from "@/components/PlaceList";
+import { countAnswers, LISTED_ID, searchPlaces, type Place } from "@/lib/places";
+import { useEveryPlace, useReady } from "@/lib/store";
 import { PlaceForm } from "./PlaceForm";
 
 export function AddFlow() {
-  const { places } = useDevice();
+  const { places, listed } = useEveryPlace();
   const ready = useReady();
   const params = useSearchParams();
   const place = places.find((p) => p.id === params.get("place"));
   if (!ready) return null;
+  if (!place && listed === "loading" && LISTED_ID.test(params.get("place") ?? "")) return <div className="page"><h1>Loading…</h1></div>;
   if (place || params.has("new")) return <PlaceForm key={place?.id ?? "new"} place={place} places={places} />;
   return <ChoosePlace places={places} />;
 }
@@ -32,14 +33,10 @@ function ChoosePlace({ places }: { places: Place[] }) {
         <span className="sr-only">Search for the place</span>
         <input type="search" placeholder="Search for the place" value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
-      <p role="status" className="quiet">{list.length === 0 ? "Not here yet. Use “Add a new place” above." : `${list.length} ${list.length === 1 ? "place" : "places"}, most answers needed first`}</p>
-      <ul className="plain tiles">
-        {list.map((p) => (
-          <PlaceTile key={p.id} place={p}>
-            <Link href={`/add?place=${p.id}`} className="tile-link">{countAnswers(p) ? "Update answers" : "Add answers"}<span className="sr-only"> for {p.name}</span></Link>
-          </PlaceTile>
-        ))}
-      </ul>
+      <p role="status" className="quiet">{list.length === 0 ? "Not here yet. Use “Add a new place” above." : `${list.length.toLocaleString("en-US")} ${list.length === 1 ? "place" : "places"}, most answers needed first`}</p>
+      <PlaceList key={query} places={list}>
+        {(p) => <Link href={`/add?place=${p.id}`} className="tile-link">{countAnswers(p) ? "Update answers" : "Add answers"}<span className="sr-only"> for {p.name}</span></Link>}
+      </PlaceList>
     </div>
   );
 }

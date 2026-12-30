@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnswerMark } from "@/components/AnswerRow";
 import { CategoryPills } from "@/components/CategoryPills";
 import { DirectionsLink } from "@/components/DirectionsLink";
@@ -15,16 +15,26 @@ import { Tip } from "@/components/Tip";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
 import { usePhotos } from "@/lib/photos";
-import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, type OwnPlace, type Place } from "@/lib/places";
+import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, LISTED_ID, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, DAYS, RUBRIC, SOCIALS } from "@/lib/rubric";
-import { removeOwnPlace, useDevice, useReady } from "@/lib/store";
+import { removeOwnPlace, useEveryPlace, useReady } from "@/lib/store";
 
 /** The order follows Queer Era's place page: photos, categories, name, details, then access answers. */
 export function PlaceDetails({ id }: { id: string }) {
-  const { places, needs } = useDevice();
+  const { places, needs, listed } = useEveryPlace();
   const ready = useReady();
   const place = places.find((p) => p.id === id);
+  const name = place?.name;
+  useEffect(() => { if (name) document.title = `${name} | Place Compass`; }, [name]);
+  if (!place && LISTED_ID.test(id)) {
+    return (
+      <div className="page">
+        <h1>{listed === "loading" ? "Loading…" : listed === "failed" ? "This place couldn’t be loaded" : "This place isn’t on the map anymore"}</h1>
+        {listed !== "loading" && <Link href="/" className="button">Find a place</Link>}
+      </div>
+    );
+  }
   if (!place) {
     return (
       <div className="page">
@@ -73,10 +83,19 @@ export function PlaceDetails({ id }: { id: string }) {
       )}
       <AccessBox place={place} />
       <Link href={`/add?place=${place.id}`} className="button">{hasAnswers(place) ? "Update answers or photos" : "Add answers or photos"}</Link>
+      {place.listed && <Source id={place.id} />}
       <p className="quiet">Answers come from the community. They are not legal ADA findings.</p>
       {own && <RemovePlace id={place.id} name={place.name} />}
     </div>
   );
+}
+
+/** Where a place from public maps comes from, and where to correct it. */
+function Source({ id }: { id: string }) {
+  const [, letter, number] = /^osm-([nwr])(\d+)$/.exec(id) ?? [];
+  if (!letter) return <p className="quiet">The name and location come from <a href="https://overturemaps.org">Overture Maps</a>. The place may have moved or closed.</p>;
+  const kind = { n: "node", w: "way", r: "relation" }[letter];
+  return <p className="quiet">The name and location come from <a href={`https://www.openstreetmap.org/${kind}/${number}`}>OpenStreetMap</a>, where anyone can correct them. The place may have moved or closed.</p>;
 }
 
 function Gallery({ place }: { place: Place }) {

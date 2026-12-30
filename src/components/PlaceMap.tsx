@@ -11,6 +11,11 @@ import { Pin } from "./Pin";
 
 /** Pins closer than this many pixels are shown as one numbered group. */
 const GROUP_DISTANCE = 58;
+/** Small pins never overlap: the ones without room wait until someone zooms in. */
+const QUIET_DISTANCE = 38;
+const QUIET_MOST = 120;
+/** From this zoom, about four blocks across on a phone, every place from public maps can appear. */
+const CLOSE_ZOOM = 16;
 
 interface Group { places: Place[]; lon: number; lat: number }
 
@@ -31,8 +36,43 @@ function groupPlaces(map: LibreMap, places: Place[]): Group[] {
   return groups;
 }
 
-export function PlaceMap({ places, selectedId, onSelect, onBackground, describe }: {
+/** Controls that float over the map. */
+const COVERS = ".explore-tools .search, .filter-button, .view-switch, .map-buttons button, .map-credit";
+
+/** The small pins that fit on the screen now, in the order given. They are never counted in a group. */
+function quietPins(map: LibreMap, quiet: Place[], groups: Group[], selectedId: string | undefined, all: boolean): Place[] {
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  const taken = groups.map((g) => { const { x, y } = map.project([g.lon, g.lat]); return { x, y, side: 48, above: 58 }; });
+  // Pins half hidden by the search box or the buttons would be hard to tap.
+  const { left, top } = map.getContainer().getBoundingClientRect();
+  const covers = [...document.querySelectorAll(COVERS)].map((el) => el.getBoundingClientRect());
+  const covered = (x: number, y: number) => covers.some((c) => x + 18 > c.left - left && x - 18 < c.right - left && y + 4 > c.top - top && y - 36 < c.bottom - top);
+  const shown: Place[] = [];
+  const chosen = quiet.find((p) => p.id === selectedId);
+  for (const place of chosen ? [chosen, ...quiet] : quiet) {
+    if (shown.length >= QUIET_MOST) break;
+    if (place !== chosen && place.listed && !all) continue;
+    if (place === chosen && shown.length) continue;
+    const { x, y } = map.project([place.lon, place.lat]);
+    if (x < -60 || y < -60 || x > width + 60 || y > height + 60) continue;
+    if (place !== chosen && (covered(x, y) || taken.some((t) => Math.abs(t.x - x) < t.side && y > t.y - t.above && y < t.y + QUIET_DISTANCE))) continue;
+    taken.push({ x, y, side: QUIET_DISTANCE, above: QUIET_DISTANCE });
+    shown.push(place);
+  }
+  return shown;
+}
+
+export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, onSelect, onBackground, describe }: {
+  /** Places people have added something to. They stand out, and groups count only these. */
   places: Place[];
+  /** Places nobody has added anything to, shown as small pins. */
+  quiet: Place[];
+  /** Someone searched or filtered, so matches show at any zoom. */
+  narrowed: boolean;
+  /** The map moves to fit its places when this changes. */
+  fitKey: string;
+  /** Shown when the map is too far out for every place to appear. */
+  hint: string;
   selectedId?: string;
   onSelect: (id: string) => void;
   /** Called when someone taps the map itself. Without it, the tap centers the map. */
@@ -46,7 +86,6 @@ export function PlaceMap({ places, selectedId, onSelect, onBackground, describe 
   const [, setStops] = useState(0);
   const layer = useRef<HTMLUListElement>(null);
   const focusNext = useRef<string[] | null>(null);
-  const first = useRef(places);
   const background = useRef(onBackground);
   useEffect(() => { background.current = onBackground; });
 
@@ -78,6 +117,8 @@ export function PlaceMap({ places, selectedId, onSelect, onBackground, describe 
   }, []);
 
   const groups = map ? groupPlaces(map, places) : [];
+  const close = map !== null && map.getZoom() >= CLOSE_ZOOM;
+  const small = map ? quietPins(map, quiet, groups, selectedId, narrowed || close) : [];
 
   // Keep pins on their spots while the map moves, without redrawing the page.
   const putPins = useCallback(() => {
@@ -113,26 +154,26 @@ export function PlaceMap({ places, selectedId, onSelect, onBackground, describe 
   }, [map]);
 
   // When a search or filter changes the list, show what is left.
-  const shownIds = places.map((p) => p.id).join(" ");
-  const latest = useRef(places);
-  latest.current = places;
-  const lastIds = useRef(first.current.map((p) => p.id).join(" "));
+  const wide = narrowed ? [...places, ...quiet] : [...places, ...quiet.filter((p) => !p.listed)];
+  const latest = useRef({ wide, all: [...places, ...quiet] });
+  latest.current = { wide, all: [...places, ...quiet] };
+  const lastKey = useRef(fitKey);
   useEffect(() => {
-    if (!map || shownIds === lastIds.current) return;
-    lastIds.current = shownIds;
-    fit(latest.current);
-  }, [map, shownIds, fit]);
+    if (!map || fitKey === lastKey.current) return;
+    lastKey.current = fitKey;
+    fit(latest.current.wide);
+  }, [map, fitKey, fit]);
 
   // Move a chosen pin out from under the card or the search box.
   useEffect(() => {
-    const place = latest.current.find((p) => p.id === selectedId);
+    const place = latest.current.all.find((p) => p.id === selectedId);
     if (!map || !place) return;
     const { x, y } = map.project([place.lon, place.lat]);
     const { clientWidth: width, clientHeight: height } = map.getContainer();
     const card = map.getContainer().closest(".explore-map")?.querySelector<HTMLElement>(".place-card")?.offsetHeight ?? 0;
     const top = width < 720 ? 170 : 60;
     const bottom = height - card;
-    const alone = latest.current.length === 1;
+    const alone = latest.current.wide.length === 1;
     if (alone || x < 40 || x > width - 76 || y < top + 20 || y > bottom - 10) {
       map.easeTo({ center: [place.lon, place.lat], zoom: alone ? Math.max(map.getZoom(), 16.5) : map.getZoom(), offset: [0, (top + bottom) / 2 + 24 - height / 2] });
     }
@@ -167,14 +208,22 @@ export function PlaceMap({ places, selectedId, onSelect, onBackground, describe 
               </li>
             );
           })}
+          {small.map((place) => (
+            <li key={place.id} data-lon={place.lon} data-lat={place.lat}>
+              <button type="button" className="map-pin quiet" data-ids={place.id} aria-pressed={place.id === selectedId} aria-label={`${place.name}, ${place.type}. ${describe(place)}`} onClick={(e) => { e.stopPropagation(); onSelect(place.id); }}>
+                <Pin place={place} size={36} />
+              </button>
+            </li>
+          ))}
         </ul>,
         map.getCanvasContainer(),
       )}
+      {map && hint && !close && !narrowed && !selectedId && <p className="map-hint">{hint}</p>}
       {map && (
         <div className="map-buttons">
           <button type="button" aria-label="Zoom in" onClick={() => map.zoomIn()}><Icon name="plus" /></button>
           <button type="button" aria-label="Zoom out" onClick={() => map.zoomOut()}><Icon name="minus" /></button>
-          <button type="button" aria-label="Show all places" onClick={() => fit(places)}><Icon name="all" /></button>
+          <button type="button" aria-label="Show all places" onClick={() => fit(wide)}><Icon name="all" /></button>
         </div>
       )}
     </div>

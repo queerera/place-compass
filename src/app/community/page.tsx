@@ -4,12 +4,13 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Pin } from "@/components/Pin";
 import { TownPicture } from "@/components/TownPicture";
-import { isAnswered, openQuestions, TOWN } from "@/lib/places";
+import { hasAnswers, isAnswered, openQuestions, TOWN } from "@/lib/places";
 import { QUESTIONS } from "@/lib/questions";
 import { useDevice } from "@/lib/store";
 
 export default function Page() {
-  const { places } = useDevice();
+  // Public-map places join the town’s count once someone answers a question about them.
+  const places = useDevice().places.filter((p) => !p.listed || hasAnswers(p));
   const checked = places.filter((p) => isAnswered(p.answers.step_free_entrance)).length;
   const restrooms = places.filter((p) => isAnswered(p.answers.accessible_restroom)).length;
   const help = places.filter((p) => openQuestions(p).length > 0);

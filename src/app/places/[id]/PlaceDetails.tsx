@@ -11,6 +11,7 @@ import { PhotoView } from "@/components/PhotoView";
 import { Pin } from "@/components/Pin";
 import { SaveButton } from "@/components/SaveButton";
 import { ShareButton } from "@/components/ShareButton";
+import { Tip } from "@/components/Tip";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
 import { usePhotos } from "@/lib/photos";
@@ -161,17 +162,13 @@ function AccessBox({ place }: { place: Place }) {
 }
 
 function AnswerItem({ item, place }: { item: { key: string; label: string; help: string }; place: Place }) {
-  const [open, setOpen] = useState(false);
   const value = place.answers[item.key];
   const day = place.dates[item.key];
   return (
-    <li>
-      <div className="answer-row">
-        {value ? <AnswerMark value={value} /> : <span className="number" aria-hidden="true">#</span>}
-        <span className="grow">{item.label}: <strong>{value ? ANSWER_LABELS[value] : place.capacity}</strong></span>
-        <button type="button" className="icon-button" aria-expanded={open} aria-label={`About ${item.label}`} onClick={() => setOpen(!open)}><Icon name="info" size={22} /></button>
-      </div>
-      {open && <p className="row-help">{item.help}{day && <><br />Last verified {showDay(day)}</>}</p>}
+    <li className="answer-row has-tip">
+      {value ? <AnswerMark value={value} /> : <span className="number" aria-hidden="true">#</span>}
+      <span className="grow">{item.label}: <strong>{value ? ANSWER_LABELS[value] : place.capacity}</strong></span>
+      <Tip label={item.label}>{item.help}{day && <><br /><strong>Last verified {showDay(day)}</strong></>}</Tip>
     </li>
   );
 }

@@ -133,14 +133,27 @@ const noViolations = async (page: Page) => {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual([]);
 };
 
+const tap = async (page: Page, question: string, times: number, answer: string) => {
+  const button = page.locator(".answer-button").filter({ hasText: question });
+  for (let i = 0; i < times; i++) await button.click();
+  await expect(button).toHaveText(`${question}: ${answer}`);
+};
+
 test("a place already here gets answers with a date last verified", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-30T15:00:00Z"));
   await page.goto("/add?place=honey-road");
   for (const group of await page.locator(".place-form details").all()) await group.evaluate((el: HTMLDetailsElement) => { el.open = true; });
-  await expect(page.locator(".question select")).toHaveCount(55);
-  await expect(page.getByLabel("Venue Capacity")).toBeVisible();
-  await page.getByLabel("Step-Free Entrance").selectOption("Yes");
-  await page.getByLabel("Accessible Indoor Restroom").selectOption("Sometimes");
+  await expect(page.locator(".question .answer-button")).toHaveCount(55);
+  await expect(page.getByRole("textbox", { name: "Venue Capacity" })).toBeVisible();
+  await tap(page, "Step-Free Entrance", 1, "Yes");
+  await tap(page, "Accessible Indoor Restroom", 3, "Sometimes");
+  await tap(page, "Seating Available", 4, "Unsure");
+  await tap(page, "Seating Available", 1, "not answered");
+  await page.getByRole("button", { name: "About Step-Free Entrance" }).click();
+  await expect(page.getByText("Main entrance has no stairs")).toBeInViewport({ ratio: 1 });
+  await noViolations(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Main entrance has no stairs")).toBeHidden();
   await page.getByLabel("When did you check this?").fill("2026-12-31");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("group", { name: "One thing to fix" })).toBeFocused();
@@ -152,7 +165,7 @@ test("a place already here gets answers with a date last verified", async ({ pag
   await expect(page.getByText("2 of 56 questions answered")).toBeVisible();
   // A later change moves only that answer's date, and answers can be re-verified.
   await page.getByRole("link", { name: "Update answers or photos" }).click();
-  await page.getByRole("combobox", { name: "Step-Free Entrance" }).selectOption("No");
+  await tap(page, "Step-Free Entrance", 1, "No");
   await page.getByRole("button", { name: "Save changes" }).click();
   await page.getByRole("link", { name: "See Honey Road" }).click();
   await expect(page.getByText("Last verified December 30, 2026")).toBeVisible();
@@ -183,8 +196,8 @@ test("a new place can be added with photos and removed", async ({ page }) => {
   await page.getByRole("button", { name: "Add category" }).click();
   await page.getByText("Hours of operation").click();
   await page.getByText("Open 24 hours, every day").click();
-  await page.getByLabel("Step-Free Entrance").selectOption("Yes");
-  await page.getByLabel("Has Restrooms").selectOption("Yes");
+  await tap(page, "Step-Free Entrance", 1, "Yes");
+  await tap(page, "Has Restrooms", 1, "Yes");
   await page.getByLabel("Add photos").setInputFiles(PHOTO);
   await page.getByLabel("Describe photo 1 (required)").fill("A plain red door");
   await page.getByRole("checkbox", { name: /This is accurate/ }).check();

@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AnswerMark } from "@/components/AnswerRow";
 import { Icon } from "@/components/Icon";
 import { LocationPicker, type Spot } from "@/components/LocationPicker";
 import { PhotoView } from "@/components/PhotoView";
+import { Tip } from "@/components/Tip";
 import { isDay, showDay, today } from "@/lib/dates";
 import { MAX_PHOTOS, preparePhoto, savePhotos, usePhotos, type Photo } from "@/lib/photos";
 import { countAnswers, searchPlaces, type Check, type OwnPlace, type Place } from "@/lib/places";
-import { ANSWERS, ANSWER_LABELS, type Answer } from "@/lib/questions";
+import { ANSWERS, ANSWER_LABELS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, CATEGORIES, DAYS, REQUIRED_SECTIONS, RUBRIC, RUBRIC_KEYS, SOCIALS, type Day, type DayHours } from "@/lib/rubric";
 import { savePlace, webLink } from "@/lib/store";
 
@@ -24,6 +26,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
   const [draft, setDraft] = useState<Draft>(() => (place?.own ? { ...place.own, spot: [place.own.lon, place.own.lat] } : BLANK));
   const [fromPlace, setFromPlace] = useState(Boolean(place?.own?.alignment));
   const [answers, setAnswers] = useState(place?.answers ?? {});
+  const [changed, setChanged] = useState("");
   const [capacity, setCapacity] = useState(place?.capacity?.toString() ?? "");
   const [notes, setNotes] = useState(place?.notes ?? "");
   const [checked, setChecked] = useState(today);
@@ -76,6 +79,15 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
   const had = (key: string) => (key === CAPACITY ? place?.capacity : place?.answers[key]);
   const has = (key: string) => (key === CAPACITY ? number : answers[key]);
   const answeredBefore = place ? countAnswers(place) : 0;
+
+  /** Each tap moves to the next answer, and after the last one back to not answered. */
+  const rotate = (key: string, label: string) => {
+    const { [key]: now, ...rest } = answers;
+    const next = ANSWERS[now ? ANSWERS.indexOf(now) + 1 : 0];
+    dirty.current = true;
+    setAnswers(next ? { ...rest, [key]: next } : rest);
+    setChanged(`${label}: ${next ? ANSWER_LABELS[next] : "not answered"}`);
+  };
 
   const findProblems = () => {
     const found: Problem[] = [];
@@ -262,7 +274,12 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
       )}
 
       <h2>Accessibility and wellbeing</h2>
-      <p>{countAnswers(check)} of {RUBRIC_KEYS.length} questions answered.</p>
+      <p>{countAnswers(check)} of {RUBRIC_KEYS.length} questions answered. Tap a question until its answer is right.</p>
+      <ul className="plain legend" aria-label="Answers, in order">
+        {ANSWERS.map((a) => <li key={a}><AnswerMark value={a} size={24} />{ANSWER_LABELS[a]}</li>)}
+        <li><AnswerMark value="not_set" size={24} />Not answered</li>
+      </ul>
+      <p role="status" className="sr-only">{changed}</p>
       {RUBRIC.map((section, i) => {
         const done = countAnswers(check, section.items.map((item) => item.key));
         return (
@@ -274,27 +291,30 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
               </span>
               <Icon name="down" />
             </summary>
-            <p className="quiet">{section.help}</p>
-            {section.items.map(({ key, label, help }) => (
-              <div key={key} className="question">
-                <div className="grow">
-                  <label htmlFor={key}>{label}</label>
-                  <p id={`${key}-hint`} className="quiet">{help}{place?.dates[key] && <><br />Last verified {showDay(place.dates[key])}</>}</p>
-                </div>
-                {key === CAPACITY ? (
-                  <input {...field(key, true)} inputMode="numeric" autoComplete="off" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
-                ) : (
-                  <select {...field(key, true)} value={answers[key] ?? ""} onChange={(e) => {
-                    const { [key]: _, ...rest } = answers;
-                    setAnswers(e.target.value ? { ...rest, [key]: e.target.value as Answer } : rest);
-                  }}>
-                    <option value="">Not set</option>
-                    {ANSWERS.map((a) => <option key={a} value={a}>{ANSWER_LABELS[a]}</option>)}
-                  </select>
-                )}
-                {error(key)}
-              </div>
-            ))}
+            <ul className="plain two-columns">
+              {section.items.map(({ key, label, help }) => {
+                const value = answers[key] ?? "not_set";
+                return (
+                  <li key={key} className="question has-tip">
+                    {key === CAPACITY ? (
+                      <>
+                        <span className="number" aria-hidden="true">#</span>
+                        <label htmlFor={key} className="grow">{label}</label>
+                        <input {...field(key)} inputMode="numeric" autoComplete="off" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+                      </>
+                    ) : (
+                      <button type="button" id={key} aria-describedby={wrong(key) && `${key}-error`} className="answer-button" onClick={() => rotate(key, label)}>
+                        <AnswerMark value={value} size={32} />
+                        <span className="grow">{label}<span className="sr-only">: </span></span>
+                        {value === "not_set" ? <span className="sr-only">not answered</span> : <strong>{ANSWER_LABELS[value]}</strong>}
+                      </button>
+                    )}
+                    <Tip label={label}>{help}{place?.dates[key] && <><br /><strong>Last verified {showDay(place.dates[key])}</strong></>}</Tip>
+                    {error(key)}
+                  </li>
+                );
+              })}
+            </ul>
           </details>
         );
       })}

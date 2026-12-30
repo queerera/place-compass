@@ -32,10 +32,12 @@ function groupPlaces(map: LibreMap, places: Place[]): Group[] {
   return groups;
 }
 
-export function PlaceMap({ places, selectedId, onSelect, describe }: {
+export function PlaceMap({ places, selectedId, onSelect, onBackground, describe }: {
   places: Place[];
   selectedId?: string;
   onSelect: (id: string) => void;
+  /** Called when someone taps the map itself. Without it, the tap centers the map. */
+  onBackground?: () => void;
   describe: (place: Place) => string;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -46,6 +48,8 @@ export function PlaceMap({ places, selectedId, onSelect, describe }: {
   const layer = useRef<HTMLUListElement>(null);
   const focusNext = useRef<string[] | null>(null);
   const first = useRef(places);
+  const background = useRef(onBackground);
+  useEffect(() => { background.current = onBackground; });
 
   useEffect(() => {
     let created: LibreMap | undefined;
@@ -71,7 +75,7 @@ export function PlaceMap({ places, selectedId, onSelect, describe }: {
         now.on("moveend", () => setStops((n) => n + 1));
         now.on("resize", () => setStops((n) => n + 1));
         // Tapping a spot centers it, so nobody has to drag.
-        now.on("click", (e) => now.easeTo({ center: e.lngLat }));
+        now.on("click", (e) => (background.current ? background.current() : now.easeTo({ center: e.lngLat })));
         setMap(now);
       } catch {
         if (!gone) setFailed(true); // No WebGL, for example. The list still works.
@@ -112,7 +116,11 @@ export function PlaceMap({ places, selectedId, onSelect, describe }: {
   });
 
   const fit = useCallback((list: Place[]) => {
-    if (list.length) map?.fitBounds(boundsOf(list), { padding: { top: 76, bottom: 40, left: 44, right: 72 }, maxZoom: 18.5 });
+    if (!map || !list.length) return;
+    // Leave room for the search box, which floats over the map on phones.
+    const top = map.getContainer().clientWidth < 720 ? 150 : 76;
+    const tall = map.getContainer().clientHeight > 420;
+    map.fitBounds(boundsOf(list), { padding: tall ? { top, bottom: 60, left: 44, right: 72 } : 40, maxZoom: list.length === 1 ? 16.5 : 18.5 });
   }, [map]);
 
   // When a search or filter changes the list, show what is left.
@@ -125,6 +133,17 @@ export function PlaceMap({ places, selectedId, onSelect, describe }: {
     lastIds.current = shownIds;
     fit(latest.current);
   }, [map, shownIds, fit]);
+
+  // Move a chosen pin out from under the card or the search box.
+  useEffect(() => {
+    const place = latest.current.find((p) => p.id === selectedId);
+    if (!map || !place) return;
+    const { x, y } = map.project([place.lon, place.lat]);
+    const { clientWidth: width, clientHeight: height } = map.getContainer();
+    if (x < 40 || x > width - 76 || y < 190 || y > height * 0.55) {
+      map.easeTo({ center: [place.lon, place.lat], offset: [0, -height * 0.08] });
+    }
+  }, [map, selectedId]);
 
   const open = (group: Group) => {
     focusNext.current = group.places.map((p) => p.id);
@@ -165,7 +184,6 @@ export function PlaceMap({ places, selectedId, onSelect, describe }: {
           <button type="button" aria-label="Show all places" onClick={() => fit(places)}><Icon name="all" /></button>
         </div>
       )}
-      <p className="map-credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a></p>
     </div>
   );
 }

@@ -48,6 +48,11 @@ export const QUESTIONS = [
   },
 ] as const;
 
+/** The ones shown on small place cards. */
+export const CARD_QUESTIONS = QUESTIONS.filter((q) =>
+  ["step_free_entrance", "accessible_restroom", "all_gender_restrooms"].includes(q.key),
+);
+
 export type QuestionKey = (typeof QUESTIONS)[number]["key"];
 export type AnswerSet = Record<QuestionKey, AnswerValue>;
 

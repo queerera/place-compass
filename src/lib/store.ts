@@ -38,11 +38,13 @@ export interface Prefs {
   text: (typeof TEXT_SIZES)[number]["value"];
   start: "map" | "list";
   directions: (typeof DIRECTIONS)[number]["value"];
+  /** The side of the screen that holds the camera's label buttons. */
+  camera: "right" | "left";
 }
 export const MAX_NAME = 40;
 
 const STORAGE_KEY = "place-compass:v1";
-const PREFS: Prefs = { text: "normal", start: "map", directions: "google" };
+const PREFS: Prefs = { text: "normal", start: "map", directions: "google", camera: "right" };
 const EMPTY: DeviceState = { saved: [], needs: [], checks: {}, added: [], kept: [], prefs: PREFS };
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
@@ -125,6 +127,7 @@ function parsePrefs(value: unknown): Prefs {
     text: TEXT_SIZES.find((size) => size.value === data.text)?.value ?? PREFS.text,
     start: data.start === "list" ? "list" : "map",
     directions: DIRECTIONS.find((app) => app.value === data.directions)?.value ?? PREFS.directions,
+    camera: data.camera === "left" ? "left" : "right",
   };
 }
 

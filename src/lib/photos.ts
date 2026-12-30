@@ -74,8 +74,8 @@ export async function preparePhoto(file: File, maxSide = MAX_SIDE): Promise<Blob
   return toJpeg(picture, picture.width, picture.height, maxSide).finally(() => picture.close());
 }
 
-/** Draw a picture, or the camera's current frame, into a fresh JPEG. */
-export async function toJpeg(picture: CanvasImageSource, width: number, height: number, maxSide = MAX_SIDE): Promise<Blob> {
+/** Draw a picture, or the part of the camera's current frame that starts at left, top, into a fresh JPEG. */
+export async function toJpeg(picture: CanvasImageSource, width: number, height: number, maxSide = MAX_SIDE, left = 0, top = 0): Promise<Blob> {
   const scale = Math.min(1, maxSide / Math.max(width, height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
@@ -84,7 +84,7 @@ export async function toJpeg(picture: CanvasImageSource, width: number, height: 
   if (!paint) throw new Error("No canvas");
   paint.fillStyle = "#fff"; // Behind see-through pictures.
   paint.fillRect(0, 0, canvas.width, canvas.height);
-  paint.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  paint.drawImage(picture, left, top, width, height, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No picture"))), "image/jpeg", 0.85));
 }
 

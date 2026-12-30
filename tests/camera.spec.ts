@@ -45,6 +45,13 @@ test("a photo is taken with labels, and its answers are saved", async ({ page })
   page.on("request", (r) => { if (/^https?:/.test(r.url()) && new URL(r.url()).hostname !== "localhost") outside.push(r.url()); });
   await openCamera(page);
   const camera = page.getByRole("dialog");
+  // The view covers the whole camera screen, and the label buttons are stacked on the right.
+  const whole = (await camera.boundingBox())!;
+  await expect(camera.getByRole("button", { name: "Other" })).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => { const view = (await camera.locator("video").boundingBox())!; return view.width >= whole.width - 1 && view.height >= whole.height - 1; }).toBe(true);
+  const [first, last] = [(await camera.getByRole("button", { name: "Entrance" }).boundingBox())!, (await camera.getByRole("button", { name: "Other" }).boundingBox())!];
+  expect(first.x).toBe(last.x);
+  expect(first.x).toBeGreaterThan(whole.x + whole.width / 2);
   await camera.getByRole("button", { name: "Entrance" }).click();
   const label = camera.locator(".photo-label", { hasText: "Entrance" });
   const spots = new Set<string | null>();
@@ -65,8 +72,8 @@ test("a photo is taken with labels, and its answers are saved", async ({ page })
   await entrance.focus();
   await page.keyboard.press("ArrowDown");
   expect(await label.getAttribute("style")).not.toBe(before);
-  await camera.getByRole("img").click({ position: { x: 60, y: 200 } });
   const box = (await camera.locator(".labeled").boundingBox())!;
+  await camera.getByRole("img").click({ position: { x: 60, y: box.height - 15 } }); // Well below the label, wherever the sway left it.
   const style = (await label.getAttribute("style"))!;
   expect(parseFloat(style.match(/left: ([\d.]+)/)![1])).toBeCloseTo((60 / box.width) * 100, 0);
   await camera.getByRole("group", { name: "Can you get in without a step?" }).getByRole("button", { name: "Yes" }).click();
@@ -112,6 +119,16 @@ test("without a camera, a photo can be chosen and labeled", async ({ page }) => 
   await expect(page.locator(".place-card")).toBeVisible();
 });
 
+test("the label buttons can move to the left side", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByRole("radio", { name: "Left side" }).check();
+  await openCamera(page);
+  const camera = page.getByRole("dialog");
+  const whole = (await camera.boundingBox())!;
+  expect((await camera.getByRole("button", { name: "Stairs" }).boundingBox())!.x).toBeLessThan(whole.x + whole.width / 4);
+  await noViolations(page);
+});
+
 test("the camera fits narrow screens and large text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.addInitScript(() => localStorage.setItem("place-compass:v1", JSON.stringify({ prefs: { text: "largest" } })));
@@ -120,5 +137,6 @@ test("the camera fits narrow screens and large text", async ({ page }) => {
   await take.scrollIntoViewIfNeeded();
   await take.click();
   await expect(page.getByRole("dialog", { name: "Check your photo" })).toBeVisible();
+  await expect(page.locator(".review")).toBeVisible();
   expect(await page.locator(".review").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });

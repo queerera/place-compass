@@ -8,6 +8,7 @@ import { CONTACT, PAGES } from "@/lib/pages";
 import { clearDevice, DIRECTIONS, setPrefs, TEXT_SIZES, useDevice, type Prefs } from "@/lib/store";
 
 const STARTS = [{ value: "map", label: "Map" }, { value: "list", label: "List" }] as const;
+const SIDES = [{ value: "right", label: "Right side" }, { value: "left", label: "Left side" }] as const;
 
 export default function Page() {
   const { prefs, needs } = useDevice();
@@ -19,6 +20,7 @@ export default function Page() {
       <h2>Display</h2>
       <Choice name="text" title="Text size" options={TEXT_SIZES} value={prefs.text} />
       <Choice name="start" title="Open Explore as a" options={STARTS} value={prefs.start} />
+      <Choice name="camera" title="Camera label buttons on the" options={SIDES} value={prefs.camera} />
       <p className="quiet">Animations follow your device’s reduced motion setting.</p>
       <h2>Places</h2>
       <Choice name="directions" title="Open directions in" options={DIRECTIONS} value={prefs.directions} />

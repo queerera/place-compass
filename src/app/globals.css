@@ -327,22 +327,36 @@ button.label-text { min-height: 44px; border-radius: 22px; }
 .camera-head { flex: none; display: flex; align-items: center; gap: .75rem; padding: .35rem .5rem .35rem 1rem; }
 .camera-head p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .camera-head > .grow { overflow: hidden; }
-.camera-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.camera-view { flex: 1 1 14rem; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; background: var(--ink); }
-.camera-fit { width: 100%; --tall: 100cqh; }
+/* While taking a photo, the view fills the screen and the controls float over it. */
+.live .camera-head { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left); z-index: 2; justify-content: space-between; align-items: flex-start; padding: .5rem; pointer-events: none; }
+.live .camera-head > * { pointer-events: auto; }
+.live .camera-head > .grow { flex: 0 1 auto; padding: .25rem .9rem; background: #fff; border-radius: 16px; line-height: 1.2; }
+.live .camera-head h2 { font-size: 1.0625rem; }
+.live .camera-head .icon-button { background: #fff; border-radius: 50%; }
+.camera-live { position: relative; flex: 1; min-height: 0; }
+.camera-view { position: absolute; inset: 0; container-type: size; overflow: hidden; background: var(--ink); }
+.camera-view .labeled { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max(100cqw, 100cqh * var(--ratio)); }
+.camera-over { position: absolute; inset: 0; display: grid; grid-template: "said rail" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) auto; gap: .5rem; padding: 4.25rem .5rem .75rem; pointer-events: none; }
+.camera-over :is(button, .file, .rail) { pointer-events: auto; }
+[data-side="left"] .camera-over { grid-template: "rail said" minmax(0, 1fr) "foot foot" auto / auto minmax(0, 1fr); }
+.said { grid-area: said; align-self: start; justify-self: center; max-width: 24rem; padding: .4rem .9rem; background: #fff; border-radius: 16px; font-weight: 700; line-height: 1.25; text-align: center; }
+.rail { grid-area: rail; align-self: center; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding: 3px; }
+.rail li { flex: 0 1 56px; min-height: 45px; display: flex; }
+.rail button { width: 5.25rem; }
 .camera-note { padding: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
-.camera-view .camera-note { max-width: 30rem; margin: 1rem; background: #fff; border-radius: 16px; }
 .aim { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink); }
-.camera-tools { flex: 0 1 auto; min-height: 6rem; overflow-y: auto; padding: .5rem .75rem .75rem; display: flex; flex-direction: column; gap: .4rem; text-align: center; }
 .label-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr)); gap: .35rem; }
-.label-grid button { width: 100%; height: 100%; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .25rem .1rem; background: #fff; border: 2px solid var(--slate); border-radius: 12px; font-size: .875rem; font-weight: 700; line-height: 1.1; }
-.label-grid button:hover { background: var(--mist); }
-.label-grid .on { background: var(--pine); border-color: var(--pine); color: #fff; }
-.label-grid .on:hover { background: var(--deep); }
-.said { min-height: 1.4em; font-weight: 700; }
-.shutter-row { position: sticky; bottom: -.75rem; margin-bottom: -.75rem; padding: .3rem .1rem .75rem; background: #fff; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem; }
-.shutter-row .file { justify-self: start; padding-inline: .7rem; }
-.shutter-row .file:only-child { grid-column: 1 / -1; justify-self: center; }
+.label-grid button { width: 100%; height: 100%; min-height: 54px; }
+.label-grid button, .rail button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .25rem .1rem; background: #fff; border: 2px solid var(--slate); border-radius: 12px; font-size: .875rem; font-weight: 700; line-height: 1.1; }
+.rail button { padding: 0; font-size: .8125rem; }
+.label-grid button:hover, .rail button:hover { background: var(--mist); }
+.label-grid .on, .rail .on { background: var(--pine); border-color: var(--pine); color: #fff; }
+.label-grid .on:hover, .rail .on:hover { background: var(--deep); }
+.shutter-row { grid-area: foot; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .5rem; }
+.shutter-row .file { grid-area: 1 / 1; justify-self: start; padding-inline: .7rem; }
+[data-side="left"] .shutter-row .file { grid-area: 1 / 3; justify-self: end; }
+.shutter-row .file:only-child { grid-area: 1 / 1 / 2 / 4; justify-self: center; }
+.shutter-row .shutter { grid-area: 1 / 2; }
 .shutter { width: 68px; height: 68px; padding: 0; background: var(--pine); border: 5px solid #fff; border-radius: 50%; box-shadow: 0 0 0 3px var(--pine); }
 .shutter:hover { background: var(--deep); }
 .review { flex: 1; min-height: 0; overflow-y: auto; }
@@ -363,15 +377,16 @@ button.label-text { min-height: 44px; border-radius: 22px; }
   .camera { width: 60rem; max-width: 96vw; height: 46rem; max-height: 94vh; margin: auto; border-radius: 20px; }
 }
 @media (orientation: landscape) {
-  .camera-body { flex-direction: row; }
   .review { display: flex; overflow: hidden; }
   .review-picture { flex: 1 1 50%; display: flex; align-items: center; --tall: 75dvh; }
   .review-body { flex: 1 1 50%; overflow-y: auto; }
-  .camera-view { flex: 1 1 55%; }
-  .camera-tools { flex: 0 1 45%; justify-content: center; }
+}
+@media (max-height: 34rem) {
+  /* A phone on its side is too short for one stack. */
+  .rail { display: grid; grid-template-columns: repeat(3, auto); }
 }
 @media (forced-colors: active) {
-  .label-grid .on, .answer-choices [aria-pressed="true"] { outline: 3px solid Highlight; }
+  .label-grid .on, .rail .on, .answer-choices [aria-pressed="true"] { outline: 3px solid Highlight; }
   .shutter { background: ButtonText; }
 }
 

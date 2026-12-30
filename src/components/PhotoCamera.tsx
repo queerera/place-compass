@@ -7,7 +7,7 @@ import { describeLabels, LABELS, labelName, labelOf, MAX_LABEL, questionsFor, ty
 import { MAX_PHOTOS, photosOf, preparePhoto, savePhotos, toJpeg, usePhotos } from "@/lib/photos";
 import type { Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, type Answer } from "@/lib/questions";
-import { savePlace } from "@/lib/store";
+import { savePlace, useDevice } from "@/lib/store";
 import { FRAME_SIDE, toFrame, Tracker } from "@/lib/tracker";
 import { AnswerMark } from "./AnswerRow";
 import { Icon } from "./Icon";
@@ -39,7 +39,7 @@ export function PhotoCamera({ place, onClose }: { place: Place; onClose: (saved:
   const close = () => { if (!shot || confirm("Leave without saving this photo?")) onClose(false); };
 
   return (
-    <dialog ref={dialog} className="camera" aria-labelledby="camera-title" onCancel={(e) => { e.preventDefault(); close(); }}>
+    <dialog ref={dialog} className={shot || full ? "camera" : "camera live"} aria-labelledby="camera-title" onCancel={(e) => { e.preventDefault(); close(); }}>
       <div className="camera-head">
         <div className="grow">
           <h2 id="camera-title">{shot ? "Check your photo" : "Add photo"}</h2>
@@ -62,10 +62,12 @@ type CameraState = "starting" | "on" | "blocked" | "none";
 
 function Live({ onShot }: { onShot: (shot: Shot) => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const side = useDevice().prefs.camera;
   const tracker = useRef<Tracker>(undefined);
   tracker.current ??= new Tracker();
   const [state, setState] = useState<CameraState>("starting");
-  const [ratio, setRatio] = useState(3 / 4);
+  const [ratio, setRatio] = useState(9 / 16);
   const [labels, setLabels] = useState<PhotoLabel[]>([]);
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,7 +79,7 @@ function Live({ onShot }: { onShot: (shot: Shot) => void }) {
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) return setState("none");
       try {
-        const opened = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+        const opened = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
         if (ended) return opened.getTracks().forEach((track) => track.stop());
         stream = opened;
         const view = video.current;
@@ -122,6 +124,7 @@ function Live({ onShot }: { onShot: (shot: Shot) => void }) {
     return () => cancelAnimationFrame(request);
   }, [state]);
 
+  const off = state === "blocked" || state === "none";
   const stick = (kind: LabelKind) => {
     const spot = { x: 0.5, y: 0.5 };
     tracker.current!.place(kind, spot);
@@ -132,10 +135,13 @@ function Live({ onShot }: { onShot: (shot: Shot) => void }) {
     const view = video.current;
     if (!view?.videoWidth || busy) return;
     setBusy(true);
-    const { videoWidth: width, videoHeight: height } = view;
-    const inside = labels.filter(({ x, y }) => x >= 0 && x <= 1 && y >= 0 && y <= 1);
+    // The view fills the screen, so its edges can be cut off. Keep only the part that was on screen.
+    const whole = view.getBoundingClientRect(), seen = screen.current!.getBoundingClientRect();
+    const part = { x: Math.max(0, (seen.left - whole.left) / whole.width), y: Math.max(0, (seen.top - whole.top) / whole.height), w: Math.min(1, seen.width / whole.width), h: Math.min(1, seen.height / whole.height) };
+    const width = view.videoWidth * part.w, height = view.videoHeight * part.h;
+    const inside = labels.map((label) => ({ ...label, x: (label.x - part.x) / part.w, y: (label.y - part.y) / part.h })).filter(({ x, y }) => x >= 0 && x <= 1 && y >= 0 && y <= 1);
     try {
-      onShot({ blob: await toJpeg(view, width, height), ratio: width / height, labels: inside, live: true });
+      onShot({ blob: await toJpeg(view, width, height, undefined, view.videoWidth * part.x, view.videoHeight * part.y), ratio: width / height, labels: inside, live: true });
     } catch {
       setProblem("That photo didn’t work. Please try again.");
       setBusy(false);
@@ -166,39 +172,33 @@ function Live({ onShot }: { onShot: (shot: Shot) => void }) {
   );
 
   return (
-    <div className="camera-body">
-      <div className="camera-view">
-        <div className="camera-fit" hidden={state === "blocked" || state === "none"}>
+    <div className="camera-live" data-side={side}>
+      <div ref={screen} className="camera-view">
+        {!off && (
           <LabeledPicture ratio={ratio} labels={labels}>
             <video ref={video} playsInline muted aria-label="Camera view" onLoadedMetadata={measure} onResize={measure} />
             {state === "on" && <span className="aim" aria-hidden="true" />}
           </LabeledPicture>
-        </div>
-        {(state === "blocked" || state === "none") && (
-          <div className="camera-note">
-            <p>{state === "blocked"
-              ? "The camera is blocked. You can allow it in your browser’s settings for this site, or choose a photo and label that."
-              : "No camera could be opened here. You can choose a photo and label that."}</p>
-          </div>
         )}
       </div>
-      <div className="camera-tools">
+      <div className="camera-over">
+        <p role="status" className="said">{problem || said || (
+          state === "starting" ? "Starting the camera…"
+          : state === "on" ? "Aim the circle, then tap a label. Leave out faces."
+          : state === "blocked" ? "The camera is blocked. You can allow it in your browser’s settings for this site, or choose a photo and label that."
+          : "No camera could be opened here. You can choose a photo and label that.")}</p>
         {state === "on" && (
-          <>
-            <p id="aim-hint">Point the circle at something, then tap what it is.</p>
-            <ul className="plain label-grid" aria-describedby="aim-hint">
-              {LABELS.map(({ kind, name, icon }) => {
-                const on = labels.some((label) => label.kind === kind);
-                return (
-                  <li key={kind}>
-                    <button type="button" className={on ? "on" : ""} aria-label={on ? `${name}, labeled` : undefined} onClick={() => stick(kind)}><Icon name={icon} size={22} />{name}</button>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
+          <ul className="plain rail" aria-label="Labels">
+            {LABELS.map(({ kind, name, icon }) => {
+              const on = labels.some((label) => label.kind === kind);
+              return (
+                <li key={kind}>
+                  <button type="button" className={on ? "on" : ""} aria-label={on ? `${name}, labeled` : undefined} onClick={() => stick(kind)}><Icon name={icon} size={20} />{name}</button>
+                </li>
+              );
+            })}
+          </ul>
         )}
-        <p role="status" className="said">{problem || said || (state === "starting" ? "Starting the camera…" : state === "on" ? "Please leave out people’s faces." : "")}</p>
         <div className="shutter-row">
           {picker}
           {state === "on" && <button type="button" className="shutter" aria-label="Take photo" disabled={busy} onClick={take} />}

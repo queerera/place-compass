@@ -135,6 +135,8 @@ const noViolations = async (page: Page) => {
 
 const tap = async (page: Page, question: string, times: number, answer: string) => {
   const button = page.locator(".answer-button").filter({ hasText: question });
+  await button.waitFor({ state: "attached" });
+  await page.locator(".rainbow").evaluateAll((all: HTMLDetailsElement[]) => all.forEach((el) => { el.open = true; }));
   for (let i = 0; i < times; i++) await button.click();
   await expect(button).toHaveText(`${question}: ${answer}`);
 };
@@ -148,7 +150,7 @@ test("a place already here gets answers with a date last verified", async ({ pag
   await tap(page, "Step-Free Entrance", 1, "Yes");
   await tap(page, "Accessible Indoor Restroom", 3, "Sometimes");
   await tap(page, "Seating Available", 4, "Unsure");
-  await tap(page, "Seating Available", 1, "not answered");
+  await tap(page, "Seating Available", 1, "not set");
   await page.getByRole("button", { name: "About Step-Free Entrance" }).click();
   await expect(page.getByText("Main entrance has no stairs")).toBeInViewport({ ratio: 1 });
   await noViolations(page);

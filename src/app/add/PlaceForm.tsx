@@ -80,13 +80,13 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
   const has = (key: string) => (key === CAPACITY ? number : answers[key]);
   const answeredBefore = place ? countAnswers(place) : 0;
 
-  /** Each tap moves to the next answer, and after the last one back to not answered. */
+  /** Each tap moves to the next answer, and after the last one back to not set. */
   const rotate = (key: string, label: string) => {
     const { [key]: now, ...rest } = answers;
     const next = ANSWERS[now ? ANSWERS.indexOf(now) + 1 : 0];
     dirty.current = true;
     setAnswers(next ? { ...rest, [key]: next } : rest);
-    setChanged(`${label}: ${next ? ANSWER_LABELS[next] : "not answered"}`);
+    setChanged(`${label}: ${next ? ANSWER_LABELS[next] : "not set"}`);
   };
 
   const findProblems = () => {
@@ -273,56 +273,58 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
         </>
       )}
 
-      <h2>Accessibility and wellbeing</h2>
-      <p>{countAnswers(check)} of {RUBRIC_KEYS.length} questions answered. Tap a question until its answer is right.</p>
-      <ul className="plain legend" aria-label="Answers, in order">
-        {ANSWERS.map((a) => <li key={a}><AnswerMark value={a} size={24} />{ANSWER_LABELS[a]}</li>)}
-        <li><AnswerMark value="not_set" size={24} />Not answered</li>
-      </ul>
-      <p role="status" className="sr-only">{changed}</p>
-      {RUBRIC.map((section, i) => {
-        const done = countAnswers(check, section.items.map((item) => item.key));
-        return (
-          <details key={section.key} className="fold" open={i < 2}>
-            <summary>
-              <span className="grow">
-                <strong>{section.title}{!place && REQUIRED_SECTIONS.includes(section.key) && " (at least one required)"}</strong>
-                <span>{done} of {section.items.length} answered</span>
-              </span>
-              <Icon name="down" />
-            </summary>
-            <ul className="plain two-columns">
-              {section.items.map(({ key, label, help }) => {
-                const value = answers[key] ?? "not_set";
-                return (
-                  <li key={key} className="question has-tip">
-                    {key === CAPACITY ? (
-                      <>
-                        <span className="number" aria-hidden="true">#</span>
-                        <label htmlFor={key} className="grow">{label}</label>
-                        <input {...field(key)} inputMode="numeric" autoComplete="off" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
-                      </>
-                    ) : (
-                      <button type="button" id={key} aria-describedby={wrong(key) && `${key}-error`} className="answer-button" onClick={() => rotate(key, label)}>
-                        <AnswerMark value={value} size={32} />
-                        <span className="grow">{label}<span className="sr-only">: </span></span>
-                        {value === "not_set" ? <span className="sr-only">not answered</span> : <strong>{ANSWER_LABELS[value]}</strong>}
-                      </button>
-                    )}
-                    <Tip label={label}>{help}{place?.dates[key] && <><br /><strong>Last verified {showDay(place.dates[key])}</strong></>}</Tip>
-                    {error(key)}
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        );
-      })}
-      <div className="field">
-        <label htmlFor="notes">Anything else people should know?</label>
-        <p id="notes-hint" className="quiet">For example: “The ramp is on the south side, by the parking lot.”</p>
-        <textarea {...field("notes", true)} rows={4} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </div>
+      <section className="wellbeing" aria-labelledby="wellbeing-title">
+        <h2 id="wellbeing-title">Accessibility & Wellbeing{!place && <span className="star" aria-hidden="true"> *</span>}</h2>
+        <p className="quiet">
+          Help visitors understand what this place offers. Tap a question to change its answer.
+          {!place && ` At least one answer is required in ${RUBRIC.filter((s) => REQUIRED_SECTIONS.includes(s.key)).map((s) => s.title).join(" and in ")}.`}
+        </p>
+        <ul className="plain key" aria-label="Answers, in order">
+          {ANSWERS.map((a) => <li key={a} className={`key-${a}`}><AnswerMark value={a} size={20} />{ANSWER_LABELS[a]}</li>)}
+          <li><AnswerMark value="not_set" size={20} />Not set</li>
+        </ul>
+        <p role="status" className="sr-only">{changed}</p>
+        {RUBRIC.map((section) => {
+          const done = section.items.filter((item) => has(item.key) !== undefined).length;
+          return (
+            <details key={section.key} className={`rainbow rainbow-${section.key}`}>
+              <summary>
+                <strong>{section.title}</strong>
+                {done > 0 && <span className="done"><span aria-hidden="true">[{done}]</span><span className="sr-only">, {done} answered</span></span>}
+                <Icon name="down" size={22} />
+              </summary>
+              <ul className="plain">
+                {section.items.map(({ key, label, help }) => {
+                  const value = answers[key] ?? "not_set";
+                  return (
+                    <li key={key} className="question has-tip">
+                      {key === CAPACITY ? (
+                        <>
+                          <span className="number" aria-hidden="true">#</span>
+                          <label htmlFor={key} className="grow">{label}</label>
+                          <input {...field(key)} inputMode="numeric" autoComplete="off" value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+                        </>
+                      ) : (
+                        <button type="button" id={key} aria-describedby={wrong(key) && `${key}-error`} className="answer-button" onClick={() => rotate(key, label)}>
+                          <AnswerMark value={value} size={28} />
+                          <span className="grow">{label}<span className="sr-only">: </span></span>
+                          <span className="sr-only">{value === "not_set" ? "not set" : ANSWER_LABELS[value]}</span>
+                        </button>
+                      )}
+                      <Tip label={label}>{help}{place?.dates[key] && <><br /><strong>Last verified {showDay(place.dates[key])}</strong></>}</Tip>
+                      {error(key)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          );
+        })}
+        <div className="field">
+          <label htmlFor="notes">Additional accessibility notes</label>
+          <textarea {...field("notes")} rows={3} maxLength={2000} placeholder="Any other accessibility information visitors should know…" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+      </section>
       <div className="field">
         <label htmlFor="checked">When did you check this?</label>
         <p id="checked-hint" className="quiet">This becomes the “last verified” date for the answers you add or change.</p>

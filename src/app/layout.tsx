@@ -3,6 +3,7 @@ import Link from "next/link";
 import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-800.css";
+import { ApplySettings } from "@/components/ApplySettings";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <ApplySettings />
         <a href="#main" className="skip">Skip to main content</a>
         <header className="site-header">
           <Link href="/" className="brand" aria-label="Place Compass home">

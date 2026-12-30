@@ -1,9 +1,35 @@
 import burlington from "@/data/burlington.json";
-import { QUESTIONS, type AnswerSet, type AnswerValue, type QuestionKey } from "./questions";
+import { QUESTIONS, type Answers, type AnswerValue, type QuestionKey } from "./questions";
+import { CAPACITY, RUBRIC_KEYS, type Hours } from "./rubric";
 
 export type PlaceIcon = "cafe" | "food" | "shop" | "arts" | "library" | "park" | "clinic" | "community" | "transit";
 
-export interface Place {
+/** What people have said about a place, and the day each answer was checked. */
+export interface Check {
+  answers: Answers;
+  dates: Partial<Record<string, string>>;
+  capacity?: number;
+  notes?: string;
+}
+
+/** The parts of the submission form that describe the place itself. */
+export interface OwnPlace {
+  id: string;
+  name: string;
+  description: string;
+  address: string;
+  lon: number;
+  lat: number;
+  categories: string[];
+  alignment?: string;
+  website?: string;
+  phone?: string;
+  social: Partial<Record<string, string>>;
+  hours: Hours;
+  alwaysOpen: boolean;
+}
+
+export interface Place extends Check {
   id: string;
   name: string;
   type: string;
@@ -11,36 +37,61 @@ export interface Place {
   address: string;
   lon: number;
   lat: number;
-  answers: AnswerSet;
+  /** Set only for places added on this device. */
+  own?: OwnPlace;
 }
+
+/** Places added on this device. Real places never have ids like this. */
+export const OWN_ID = /^my-[0-9a-f]{8}$/;
 
 export const TOWN = "Burlington, Vermont";
 
 /** These are real places, so nothing is assumed: every answer starts empty. */
-const NO_ANSWERS = Object.fromEntries(QUESTIONS.map((q) => [q.key, "not_set"])) as AnswerSet;
-
 export const PLACES: readonly Place[] = burlington.map(({ id, name, type, icon, address, lon, lat }) => ({
-  id, name, type, icon: icon as PlaceIcon, address, lon, lat, answers: NO_ANSWERS,
+  id, name, type, icon: icon as PlaceIcon, address, lon, lat, answers: {}, dates: {},
 }));
 
-export type LocalAnswers = Record<string, Partial<AnswerSet>>;
+const ICONS: [PlaceIcon, string[]][] = [
+  ["cafe", ["Cafe", "Bakery"]],
+  ["food", ["Restaurant", "Food", "Bar", "Brewery", "Winery", "Nightclub"]],
+  ["library", ["Library", "Tool Library", "Institute of Learning"]],
+  ["arts", ["Theater", "Museum", "Gallery", "Comedy", "Creative", "Art Studio", "Dance Studio", "Heritage Site", "Event Venue"]],
+  ["park", ["Park", "Outdoor", "Nature Preserve", "Farm", "Farmstand", "Summer Camp"]],
+  ["clinic", ["Clinic", "Hospital", "Healthcare", "Medicine", "Rehabilitation", "Therapy", "Veterinary"]],
+  ["transit", ["Transit"]],
+  ["shop", ["Retail", "Apparel", "Florist", "Bank", "Beauty", "Hair", "Business"]],
+];
 
-/** Add the answers given on this device. */
-export function withLocalAnswers(places: readonly Place[], local: LocalAnswers): Place[] {
-  return places.map((place) => ({ ...place, answers: { ...place.answers, ...local[place.id] } }));
+export function placeFromOwn(own: OwnPlace): Place {
+  const icon = own.categories.map((c) => ICONS.find(([, names]) => names.includes(c))?.[0]).find(Boolean) ?? "community";
+  return { id: own.id, name: own.name, type: own.categories.join(", "), icon, address: own.address, lon: own.lon, lat: own.lat, answers: {}, dates: {}, own };
 }
 
-export const isAnswered = (value: AnswerValue) => value !== "not_set" && value !== "unsure";
+export const categoriesOf = (place: Place) => place.own?.categories ?? [place.type];
+
+/** The address to show and to look up in a directions app. */
+export const fullAddress = (place: Place) => (place.own ? place.address : `${place.address}, Burlington, VT`);
+
+export const isAnswered = (value: AnswerValue | undefined) => value !== undefined && value !== "not_set" && value !== "unsure";
+
+const hasAnswer = (place: Check, key: string) => (key === CAPACITY ? place.capacity !== undefined : isAnswered(place.answers[key]));
+
+export const countAnswers = (place: Check, keys: readonly string[] = RUBRIC_KEYS) => keys.filter((key) => hasAnswer(place, key)).length;
+
+export const hasAnswers = (place: Check) => countAnswers(place) > 0;
 
 export function openQuestions(place: Place): QuestionKey[] {
   return QUESTIONS.map((q) => q.key).filter((key) => !isAnswered(place.answers[key]));
 }
 
-export const hasAnswers = (place: Place) => openQuestions(place).length < QUESTIONS.length;
-
 export function answerSummary(place: Place): string {
-  const done = QUESTIONS.length - openQuestions(place).length;
-  return done ? `${done} of ${QUESTIONS.length} questions answered` : "No answers yet";
+  const done = countAnswers(place);
+  return done ? `${done} of ${RUBRIC_KEYS.length} questions answered` : "No answers yet";
+}
+
+/** The most recent day any answer was checked. "Unsure" doesn't verify anything. */
+export function lastVerified(place: Check): string | undefined {
+  return RUBRIC_KEYS.filter((key) => hasAnswer(place, key)).map((key) => place.dates[key]).filter((day) => day !== undefined).sort().at(-1);
 }
 
 /** Lowercase without accents or curly quotes, so "verita" finds "Verità". */

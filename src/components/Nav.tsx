@@ -15,7 +15,7 @@ const ITEMS: { href: string; label: string; icon: IconName }[] = [
 export function Nav() {
   const path = usePathname();
   const current = (href: string) =>
-    href === "/" ? path === "/" || path.startsWith("/places") || path === "/needs" : path.startsWith(href);
+    href === "/" ? path === "/" || path.startsWith("/places") || path === "/needs" : path.startsWith(href) || (href === "/profile" && path === "/settings");
   return (
     <nav aria-label="Main" className="nav">
       {ITEMS.map(({ href, label, icon }) => (

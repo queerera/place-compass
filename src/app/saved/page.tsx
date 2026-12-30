@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Pin } from "@/components/Pin";
-import { SaveButton } from "@/components/SaveButton";
-import { answerSummary } from "@/lib/places";
+import { PlaceTile } from "@/components/PlaceTile";
 import { useDevice } from "@/lib/store";
 
 export default function Page() {
@@ -20,17 +18,11 @@ export default function Page() {
           <Link href="/">Find a place</Link>
         </div>
       ) : (
-        <ul className="plain cards">
+        <ul className="plain tiles">
           {list.map((p) => (
-            <li key={p.id} className="card">
-              <Pin place={p} />
-              <div className="grow">
-                <h2><Link href={`/places/${p.id}`}>{p.name}</Link></h2>
-                {needs.length > 0 && <p>Meets {needs.filter((k) => p.answers[k] === "yes").length} of your {needs.length} needs</p>}
-                <p className="quiet">{answerSummary(p)}</p>
-              </div>
-              <SaveButton id={p.id} name={p.name} />
-            </li>
+            <PlaceTile key={p.id} place={p}>
+              {needs.length > 0 && <p><strong>Meets {needs.filter((k) => p.answers[k] === "yes").length} of your {needs.length} needs</strong></p>}
+            </PlaceTile>
           ))}
         </ul>
       )}

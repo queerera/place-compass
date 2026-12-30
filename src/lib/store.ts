@@ -1,8 +1,11 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { PLACES, withLocalAnswers, type LocalAnswers } from "./places";
+import { isDay } from "./dates";
+import { clearPhotos } from "./photos";
+import { OWN_ID, placeFromOwn, PLACES, type Check, type OwnPlace } from "./places";
 import { ANSWERS, QUESTIONS, type Answer, type QuestionKey } from "./questions";
+import { ALIGNMENTS, CAPACITY, CATEGORIES, DAYS, RUBRIC_KEYS, SOCIALS, type DayHours, type Hours } from "./rubric";
 
 /**
  * Everything here stays on this device. "My needs" and saved places can hint at
@@ -11,36 +14,126 @@ import { ANSWERS, QUESTIONS, type Answer, type QuestionKey } from "./questions";
 export interface DeviceState {
   saved: string[];
   needs: QuestionKey[];
-  answers: LocalAnswers;
+  checks: Record<string, Check>;
+  added: OwnPlace[];
+  /** The display name on the profile page. */
+  name?: string;
+  prefs: Prefs;
 }
 
+export const TEXT_SIZES = [
+  { value: "normal", label: "Normal" },
+  { value: "large", label: "Large" },
+  { value: "largest", label: "Extra large" },
+] as const;
+export const DIRECTIONS = [
+  { value: "google", label: "Google Maps", link: (at: string) => `https://www.google.com/maps/dir/?api=1&destination=${at}` },
+  { value: "apple", label: "Apple Maps", link: (at: string) => `https://maps.apple.com/?daddr=${at}` },
+  { value: "osm", label: "OpenStreetMap", link: (at: string) => `https://www.openstreetmap.org/directions?to=${at}` },
+] as const;
+export interface Prefs {
+  text: (typeof TEXT_SIZES)[number]["value"];
+  start: "map" | "list";
+  directions: (typeof DIRECTIONS)[number]["value"];
+}
+export const MAX_NAME = 40;
+
 const STORAGE_KEY = "place-compass:v1";
-const EMPTY: DeviceState = { saved: [], needs: [], answers: {} };
+const PREFS: Prefs = { text: "normal", start: "map", directions: "google" };
+const EMPTY: DeviceState = { saved: [], needs: [], checks: {}, added: [], prefs: PREFS };
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cached: DeviceState = EMPTY;
 
 const isQuestion = (key: unknown): key is QuestionKey => QUESTIONS.some((q) => q.key === key);
 const isAnswer = (value: unknown): value is Answer => ANSWERS.some((a) => a === value);
+const isKey = (key: string) => RUBRIC_KEYS.includes(key);
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
+
+/** Only ordinary web links, so a saved link can never run code. */
+export function webLink(value: unknown): string | undefined {
+  const link = text(value);
+  if (!link) return undefined;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(link) ? link : `https://${link}`);
+    return ["http:", "https:"].includes(url.protocol) && url.hostname.includes(".") ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseCheck(value: unknown): Check {
+  const data = record(value);
+  const capacity = data.capacity;
+  return {
+    answers: Object.fromEntries(Object.entries(record(data.answers)).filter(([key, a]) => isKey(key) && key !== CAPACITY && isAnswer(a))) as Check["answers"],
+    dates: Object.fromEntries(Object.entries(record(data.dates)).filter(([key, day]) => isKey(key) && isDay(day))) as Check["dates"],
+    capacity: typeof capacity === "number" && Number.isInteger(capacity) && capacity > 0 ? capacity : undefined,
+    notes: text(data.notes),
+  };
+}
+
+function parseHours(value: unknown): Hours {
+  const days = record(value);
+  const time = (t: unknown) => (typeof t === "string" && /^\d{2}:\d{2}$/.test(t) ? t : "");
+  return Object.fromEntries(
+    DAYS.filter((day) => days[day]).map((day) => {
+      const given = record(days[day]);
+      const hours: DayHours = { start: time(given.start), end: time(given.end) };
+      if (time(given.start2) && time(given.end2)) Object.assign(hours, { start2: given.start2, end2: given.end2 });
+      return [day, hours];
+    }),
+  );
+}
+
+function parseOwn(value: unknown): OwnPlace | undefined {
+  const data = record(value);
+  const { id, lon, lat } = data;
+  const name = text(data.name);
+  if (typeof id !== "string" || !OWN_ID.test(id) || !name || typeof lon !== "number" || typeof lat !== "number") return undefined;
+  const social = record(data.social);
+  return {
+    id, name, lon, lat,
+    description: text(data.description) ?? "",
+    address: text(data.address) ?? "",
+    categories: Array.isArray(data.categories) ? data.categories.filter((c) => CATEGORIES.includes(c)) : [],
+    alignment: ALIGNMENTS.some((a) => a.value === data.alignment) ? (data.alignment as string) : undefined,
+    website: webLink(data.website),
+    phone: text(data.phone),
+    social: Object.fromEntries(SOCIALS.map(({ key }) => [key, text(social[key])]).filter(([, v]) => v)),
+    hours: parseHours(data.hours),
+    alwaysOpen: data.alwaysOpen === true,
+  };
+}
+
+function parsePrefs(value: unknown): Prefs {
+  const data = record(value);
+  return {
+    text: TEXT_SIZES.find((size) => size.value === data.text)?.value ?? PREFS.text,
+    start: data.start === "list" ? "list" : "map",
+    directions: DIRECTIONS.find((app) => app.value === data.directions)?.value ?? PREFS.directions,
+  };
+}
 
 /** Read stored text, dropping anything that is not in the expected shape. */
 export function parseState(raw: string | null): DeviceState {
   if (!raw) return EMPTY;
   try {
-    const data = JSON.parse(raw) as Partial<Record<keyof DeviceState, unknown>>;
-    const answers: LocalAnswers = {};
-    if (data.answers && typeof data.answers === "object") {
-      for (const [id, given] of Object.entries(data.answers)) {
-        if (!PLACES.some((p) => p.id === id) || !given || typeof given !== "object") continue;
-        answers[id] = Object.fromEntries(
-          Object.entries(given).filter(([key, value]) => isQuestion(key) && isAnswer(value)),
-        );
-      }
-    }
+    const data = record(JSON.parse(raw));
+    const added = Array.isArray(data.added) ? data.added.map(parseOwn).filter((p) => p !== undefined) : [];
+    const known = new Set([...PLACES, ...added].map((p) => p.id));
+    // The first test version kept bare answers, with no dates.
+    const old = Object.entries(record(data.answers)).map(([id, answers]) => [id, { answers }] as const);
+    const checks = [...old, ...Object.entries(record(data.checks))].filter(([id]) => known.has(id)).map(([id, check]) => [id, parseCheck(check)]);
     return {
-      saved: Array.isArray(data.saved) ? data.saved.filter((id) => PLACES.some((p) => p.id === id)) : [],
+      saved: Array.isArray(data.saved) ? data.saved.filter((id) => known.has(id)) : [],
       needs: Array.isArray(data.needs) ? data.needs.filter(isQuestion) : [],
-      answers,
+      checks: Object.fromEntries(checks),
+      added,
+      name: text(data.name)?.slice(0, MAX_NAME),
+      prefs: parsePrefs(data.prefs),
     };
   } catch {
     return EMPTY;
@@ -87,14 +180,44 @@ const toggle = <T,>(list: T[], item: T) =>
 
 export const toggleSaved = (id: string) => write({ ...read(), saved: toggle(read().saved, id) });
 export const toggleNeed = (key: QuestionKey) => write({ ...read(), needs: toggle(read().needs, key) });
-export const saveAnswers = (id: string, given: Partial<Record<QuestionKey, Answer>>) => {
+
+export const setName = (name: string) => write({ ...read(), name: name.trim().slice(0, MAX_NAME) || undefined });
+export const setPrefs = (change: Partial<Prefs>) => write({ ...read(), prefs: { ...read().prefs, ...change } });
+
+export function savePlace(id: string, check: Check, own?: OwnPlace) {
   const state = read();
-  write({ ...state, answers: { ...state.answers, [id]: { ...state.answers[id], ...given } } });
-};
-export const clearDevice = () => write(EMPTY);
+  write({
+    ...state,
+    checks: { ...state.checks, [id]: check },
+    added: own ? [...state.added.filter((p) => p.id !== id), own] : state.added,
+  });
+}
+
+export async function removeOwnPlace(id: string) {
+  const { saved, checks, added, ...rest } = read();
+  await clearPhotos(id).catch(() => {});
+  write({
+    ...rest,
+    saved: saved.filter((other) => other !== id),
+    checks: Object.fromEntries(Object.entries(checks).filter(([other]) => other !== id)),
+    added: added.filter((p) => p.id !== id),
+  });
+}
+
+export async function clearDevice() {
+  write(EMPTY);
+  await clearPhotos();
+}
+
+const nothing = () => () => {};
+/** False until the page has read what this device holds. */
+export const useReady = () => useSyncExternalStore(nothing, () => true, () => false);
 
 export function useDevice() {
   const state = useSyncExternalStore(subscribe, read, () => EMPTY);
-  const places = useMemo(() => withLocalAnswers(PLACES, state.answers), [state.answers]);
+  const places = useMemo(
+    () => [...PLACES, ...state.added.map(placeFromOwn)].map((place) => ({ ...place, ...state.checks[place.id] })),
+    [state.added, state.checks],
+  );
   return { ...state, places };
 }

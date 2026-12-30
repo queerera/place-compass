@@ -1,0 +1,331 @@
+[
+  {
+    "key": "venue_access",
+    "title": "Venue Access",
+    "help": "Physical access to enter and navigate the venue",
+    "items": [
+      {
+        "key": "step_free_entrance",
+        "label": "Step-Free Entrance",
+        "help": "Main entrance has no stairs or a permanent ramp"
+      },
+      {
+        "key": "stair_free_internal",
+        "label": "Stair-Free Internal",
+        "help": "There are no steps to reach the stage/dance floor."
+      },
+      {
+        "key": "single_level_access",
+        "label": "Single Level Access",
+        "help": "This Place is entirely on one floor or provides seamless, step-free access to all public areas. This includes entrances, seating, restrooms, and stages."
+      },
+      {
+        "key": "elevator_access",
+        "label": "Elevator Access",
+        "help": "Available, may require staff assistance/key."
+      },
+      {
+        "key": "auto_power_doors",
+        "label": "Auto/Power-Assist Doors",
+        "help": "There are automatic/power-assist doors with a push button."
+      },
+      {
+        "key": "seating_available",
+        "label": "Seating Available",
+        "help": "Places for visitors to sit at no additional cost, not standing-room only."
+      },
+      {
+        "key": "accessible_parking",
+        "label": "Accessible Parking",
+        "help": "Ample parking available within 100ft of entry."
+      },
+      {
+        "key": "drop_in_friendly",
+        "label": "Drop-In Friendly",
+        "help": "This space welcomes individuals to stay, rest, and exist without a requirement to purchase items, show ID, or participate in a specific event. (e.g. Library, community center)"
+      },
+      {
+        "key": "grass_uneven_ground",
+        "label": "Grass/Uneven Ground",
+        "help": "The venue has areas with grass, dirt, gravel, or other uneven surfaces that may be difficult to navigate for people using mobility aids (wheelchairs, walkers, canes) or those with balance issues."
+      },
+      {
+        "key": "venue_capacity",
+        "label": "Venue Capacity",
+        "help": "The maximum number of people legally or comfortably allowed in the space at once. Use this to help guests with social anxiety or mobility aids understand how 'crowded' the environment might feel at peak times."
+      }
+    ]
+  },
+  {
+    "key": "restroom_family",
+    "title": "Restrooms & Family Suite",
+    "help": "Facilities for personal care and family needs",
+    "items": [
+      {
+        "key": "has_restrooms",
+        "label": "Has Restrooms",
+        "help": "Visitors can use a restroom here with at least one sit-down toilet. If there are only urinals, choose No and add a note."
+      },
+      {
+        "key": "all_gender_restrooms",
+        "label": "All-Gender Restrooms",
+        "help": "Restrooms that are not restricted by gender binary (Men/Women) signage. This includes multi-stall neutral bathrooms or a row of individual private stalls open to all genders."
+      },
+      {
+        "key": "single_stall_restroom",
+        "label": "Single-Stall / Private Restroom",
+        "help": "A private, lockable room intended for one person at a time, or a person with a child/caregiver. Offers maximum privacy and space."
+      },
+      {
+        "key": "accessible_restroom",
+        "label": "Accessible Indoor Restroom",
+        "help": "Restrooms designed for individuals with mobility aids. This requires a wide entry door, interior grab bars, and enough floor space for a wheelchair to turn 360 degrees."
+      },
+      {
+        "key": "standard_portable_toilet",
+        "label": "Standard Portable Toilet",
+        "help": "A non-accessible, narrow plastic unit. Requires stepping up; no interior turning space; width ~43\"."
+      },
+      {
+        "key": "ada_portable_toilet",
+        "label": "ADA-Compliant Portable Toilet",
+        "help": "A larger unit designed for wheelchair access. Reinforced grab bars; flat entrance/no curb; interior turning space ~60\" x 60\"."
+      },
+      {
+        "key": "public_showers",
+        "label": "Public Showers Onsite",
+        "help": "Private, communal rinsing stations (e.g. gyms, festivals, beach pavilions)."
+      },
+      {
+        "key": "baby_changing_station",
+        "label": "Baby-Changing Station",
+        "help": "A dedicated, wall-mounted or stable surface for changing diapers/nappies, located in a private or accessible restroom."
+      },
+      {
+        "key": "lactation_room",
+        "label": "Lactation Room / Feeding Station",
+        "help": "A dedicated, private, and comfortable space for chest/breastfeeding or pumping. This is a non-restroom space with a chair and electrical outlet."
+      }
+    ]
+  },
+  {
+    "key": "safety_privacy",
+    "title": "Safety & Privacy",
+    "help": "Protection, privacy, and security measures",
+    "items": [
+      {
+        "key": "adult_content",
+        "label": "18+ / Spicy Content",
+        "help": "Event includes adult themes, kink, or sexual expression"
+      },
+      {
+        "key": "masking_policy",
+        "label": "Masking Policy",
+        "help": "Face masks are strictly enforced"
+      },
+      {
+        "key": "no_photos_event",
+        "label": "No Photos Event",
+        "help": "Strict policy against photography/social media posting of attendees"
+      },
+      {
+        "key": "third_party_security",
+        "label": "Third-Party Security",
+        "help": "Hired security is present"
+      },
+      {
+        "key": "id_free_entry",
+        "label": "ID-Free Entry",
+        "help": "No government ID check required for entry"
+      },
+      {
+        "key": "cash_payment",
+        "label": "Cash Payment Accepted",
+        "help": "Allows payment in cash to avoid tracking"
+      },
+      {
+        "key": "secure_storage",
+        "label": "Secure Storage/Coat Check",
+        "help": "Monitored area where attendees can safely store bags, backpacks, or personal belongings (e.g., staffed coat check or lockers)"
+      },
+      {
+        "key": "deescalation_trained",
+        "label": "De-Escalation Trained Staff",
+        "help": "Staff or volunteers trained in non-violent communication and conflict transformation; commits to community-based de-escalation"
+      }
+    ]
+  },
+  {
+    "key": "environmental",
+    "title": "Environmental Considerations",
+    "help": "Physical environment and sensory conditions",
+    "items": [
+      {
+        "key": "alcohol_free",
+        "label": "Alcohol-Free Space",
+        "help": "Sober event; no alcohol served or permitted"
+      },
+      {
+        "key": "smoke_free",
+        "label": "Smoke-Free Space",
+        "help": "No smoking permitted at event"
+      },
+      {
+        "key": "fog_free",
+        "label": "Fog-Free Space",
+        "help": "No smoke/fog machines for atmospheric effect"
+      },
+      {
+        "key": "climate_controlled",
+        "label": "Climate Controlled",
+        "help": "Has heating in the winter and cooling in the summer"
+      },
+      {
+        "key": "no_strobe_lighting",
+        "label": "No Strobe Lighting",
+        "help": "Safe for photosensitive guests"
+      },
+      {
+        "key": "low_lighting",
+        "label": "Low-Lighting",
+        "help": "Space is often very dark and may be difficult to navigate for someone with a vision impairment"
+      },
+      {
+        "key": "quiet_zone",
+        "label": "Quiet Zone",
+        "help": "Available, but not fully sound-proof"
+      },
+      {
+        "key": "scent_free_policy",
+        "label": "Scent-Free Policy",
+        "help": "Organizers and staff will not wear heavy fragrances"
+      },
+      {
+        "key": "sensory_friendly_air_quality",
+        "label": "Sensory-Friendly Air Quality",
+        "help": "This environment is maintained without the use strong synthetic fragrances, harsh chemicals, or strong-smelling materials (Low-VOC) paints and finishes."
+      },
+      {
+        "key": "high_volume_environment",
+        "label": "High-Volume Environment",
+        "help": "Music will be above 85dB for the duration"
+      }
+    ]
+  },
+  {
+    "key": "community_support",
+    "title": "Community Support",
+    "help": "Resources and support for attendees",
+    "items": [
+      {
+        "key": "free_water",
+        "label": "Free Water",
+        "help": "Access to clean drinking water and bottled drinks at no cost to visitors"
+      },
+      {
+        "key": "free_snacks",
+        "label": "Free Snacks",
+        "help": "Access to shelf-stable food items at no cost to visitors"
+      },
+      {
+        "key": "pet_friendly",
+        "label": "Pet-Friendly - Non-Service Animals",
+        "help": "Animals that are not trained service animals are permitted; vital for those who rely on animal companionship for safety or emotional support"
+      },
+      {
+        "key": "service_animal_relief",
+        "label": "Service Animal Relief Area",
+        "help": "Patch of grass or designated spot within a block for service dogs"
+      },
+      {
+        "key": "onsite_housing",
+        "label": "Onsite Housing/Emergency Shelter",
+        "help": "Provides physical beds, emergency cots, or long-term residential units specifically for the 2SLGBTQIA+ community"
+      }
+    ]
+  },
+  {
+    "key": "health_harm_reduction",
+    "title": "Health & Harm Reduction",
+    "help": "Health services and harm reduction measures",
+    "items": [
+      {
+        "key": "hygiene_kits",
+        "label": "Hygiene/Transit Kits",
+        "help": "Basic health and transit supplies available for free at entry or restrooms (menstrual products, condoms, bus passes, toiletries)"
+      },
+      {
+        "key": "safe_injection_site",
+        "label": "Safe Injection Site",
+        "help": "Legally sanctioned, medically supervised facility where individuals can consume pre-obtained drugs safely with staff trained in overdose reversal"
+      },
+      {
+        "key": "sharps_disposal",
+        "label": "Sharps Disposal",
+        "help": "Onsite access to biohazard containers for safe needle/syringe disposal, or formal exchange program for clean supplies"
+      },
+      {
+        "key": "fentanyl_test_kits",
+        "label": "Fentanyl/Xylazine Test Kits",
+        "help": "Free, anonymous access to testing strips to check substances for potent additives"
+      },
+      {
+        "key": "onsite_narcan",
+        "label": "Onsite Narcan",
+        "help": "Venue maintains stock of Naloxone and has staff trained to administer it in case of opioid overdose"
+      },
+      {
+        "key": "sti_testing",
+        "label": "STI Testing Available",
+        "help": "On-site or co-located STI/STD testing services available to attendees, free or low-cost"
+      },
+      {
+        "key": "vaccinations",
+        "label": "Vaccinations Available",
+        "help": "On-site vaccination services available to attendees (e.g., flu, Mpox, COVID, Hep A/B)"
+      }
+    ]
+  },
+  {
+    "key": "technology_communications",
+    "title": "Technology & Communications",
+    "help": "Digital access and communication support",
+    "items": [
+      {
+        "key": "public_wifi",
+        "label": "Public Wi-Fi",
+        "help": "High-speed internet without purchase, social media login, or data-harvesting 'Terms of Service'"
+      },
+      {
+        "key": "device_charging",
+        "label": "Device Charging Station",
+        "help": "Accessible power-outlets or dedicated charging station for phones, tablets, or medical devices"
+      },
+      {
+        "key": "digital_assistance",
+        "label": "Digital Assistance Available",
+        "help": "Volunteers or staff available to help navigate apps, find resources, or use charging stations"
+      },
+      {
+        "key": "live_captioning",
+        "label": "Live Captioning",
+        "help": "Ensures spoken words are accessible to Deaf and Hard-of-Hearing guests (e.g., dedicated screen or QR code for personal-device stream)"
+      },
+      {
+        "key": "large_print_materials",
+        "label": "Large Print Materials",
+        "help": "Physical documents (schedules, maps) printed in high-contrast, 18pt+ font"
+      },
+      {
+        "key": "assisted_listening",
+        "label": "Assisted Listening Devices",
+        "help": "Hardware that cuts through background noise for those with hearing aids (e.g., FM headsets or 'T-Coil' induction loop)"
+      },
+      {
+        "key": "analog_alternatives",
+        "label": "Analog Alternatives",
+        "help": "Ensures participation for those without modern devices (e.g., physical 'You Are Here' board; paper sign-up sheets)"
+      }
+    ]
+  }
+]

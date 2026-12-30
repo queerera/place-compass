@@ -24,11 +24,11 @@ export function AnswerMark({ value, size = 26 }: { value: AnswerValue; size?: nu
   );
 }
 
-export function AnswerRow({ label, value }: { label: string; value: AnswerValue }) {
+export function AnswerRow({ label, value = "not_set", help }: { label: string; value?: AnswerValue; help?: string }) {
   return (
     <li className="answer-row">
       <AnswerMark value={value} />
-      <span className="grow">{label}</span>
+      <span className="grow">{label}{help && <span className="row-help">{help}</span>}</span>
       <strong>{ANSWER_LABELS[value]}</strong>
     </li>
   );

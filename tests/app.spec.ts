@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const PATHS = ["/", "/saved", "/add", "/add?place=honey-road", "/community", "/profile", "/needs", "/places/fletcher-free-library"];
+const PATHS = ["/", "/saved", "/add", "/add?new=1", "/add?place=honey-road", "/community", "/profile", "/settings", "/about", "/data-sources", "/terms", "/privacy", "/guidelines", "/submissions", "/accessibility", "/copyright", "/needs", "/places/fletcher-free-library"];
 
 for (const path of PATHS) {
   test(`${path} passes the automatic accessibility checks and fits`, async ({ page }) => {
@@ -24,30 +25,31 @@ const giveAnswers = (page: Page) =>
 test("real places start without answers", async ({ page }) => {
   await page.goto("/places/flynn");
   await expect(page.getByText("No answers yet")).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: "Not answered yet" })).toHaveCount(5);
+  await expect(page.getByText("Not verified yet")).toBeVisible();
+  await expect(page.getByText(/not answered yet/)).toHaveCount(7);
 });
 
 test("search and filters narrow the places", async ({ page }) => {
   await giveAnswers(page);
   await page.goto("/");
   const count = page.getByRole("status");
-  await expect(count).toHaveText("33 popular places in Burlington");
+  await expect(count).toHaveText("33 places in Burlington");
   await page.getByRole("searchbox").fill("verita");
-  await expect(count).toHaveText("1 popular place in Burlington");
+  await expect(count).toHaveText("1 place in Burlington");
   await page.getByRole("searchbox").fill("");
   await page.getByRole("button", { name: "Filters" }).click();
   const sheet = page.getByRole("dialog", { name: "Show only places with" });
   await sheet.getByRole("checkbox", { name: "Step-free entrance" }).check();
   await sheet.getByRole("button", { name: "Show 2 places" }).click();
   await expect(sheet).toBeHidden();
-  await expect(count).toHaveText("2 popular places in Burlington");
+  await expect(count).toHaveText("2 places in Burlington");
   await page.getByRole("button", { name: "Filters, 1 on" }).click();
   await sheet.getByRole("checkbox", { name: "All-gender restroom" }).check();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Filters, 2 on" })).toBeFocused();
-  await expect(count).toHaveText("0 popular places in Burlington");
+  await expect(count).toHaveText("0 places in Burlington");
   await page.getByRole("region", { name: "Map", exact: true }).getByRole("button", { name: "Show all places" }).last().click();
-  await expect(count).toHaveText("33 popular places in Burlington");
+  await expect(count).toHaveText("33 places in Burlington");
 });
 
 test("the map works from the keyboard", async ({ page }) => {
@@ -82,6 +84,8 @@ test("swiping down closes a place card", async ({ page, hasTouch, viewport }) =>
   await page.getByRole("searchbox").fill("the flynn");
   const card = page.locator(".place-card");
   await expect(card.getByRole("heading", { name: "The Flynn" })).toBeVisible();
+  // The chosen pin stays in sight above the card.
+  await expect.poll(async () => { const pin = (await page.locator(".map-pin").boundingBox())!; return pin.y > 120 && pin.y + pin.height <= (await card.boundingBox())!.y; }).toBe(true);
   const map = (await page.locator(".explore-map canvas").boundingBox())!;
   expect(map.y).toBe(0);
   expect(map.width).toBe(viewport!.width);
@@ -120,27 +124,128 @@ test("a saved place stays after a reload", async ({ page }) => {
   await page.getByRole("button", { name: "Save August First" }).click();
   await page.goto("/saved");
   await page.reload();
-  await expect(page.getByRole("link", { name: "August First" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "August First", exact: true })).toBeVisible();
 });
 
-test("answering questions updates the place, the town and the badge", async ({ page }) => {
+const PHOTO = { name: "door.png", mimeType: "image/png", buffer: readFileSync("tests/door.png") };
+const noViolations = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual([]);
+};
+
+test("a place already here gets answers with a date last verified", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-30T15:00:00Z"));
   await page.goto("/add?place=honey-road");
-  for (let i = 0; i < 5; i++) {
-    await page.getByRole("radio", { name: "Yes" }).check();
-    await page.getByRole("button", { name: "Next" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  }
-  await page.getByRole("button", { name: "Save answers" }).click();
+  for (const group of await page.locator(".place-form details").all()) await group.evaluate((el: HTMLDetailsElement) => { el.open = true; });
+  await expect(page.locator(".question select")).toHaveCount(55);
+  await expect(page.getByLabel("Venue Capacity")).toBeVisible();
+  await page.getByLabel("Step-Free Entrance").selectOption("Yes");
+  await page.getByLabel("Accessible Indoor Restroom").selectOption("Sometimes");
+  await page.getByLabel("When did you check this?").fill("2026-12-31");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("group", { name: "One thing to fix" })).toBeFocused();
+  await page.getByLabel("When did you check this?").fill("2026-12-20");
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "Thank you" })).toBeFocused();
+  await page.getByRole("link", { name: "See Honey Road" }).click();
+  await expect(page.getByText("Last verified December 20, 2026")).toBeVisible();
+  await expect(page.getByText("2 of 56 questions answered")).toBeVisible();
+  // A later change moves only that answer's date, and answers can be re-verified.
+  await page.getByRole("link", { name: "Update answers or photos" }).click();
+  await page.getByRole("combobox", { name: "Step-Free Entrance" }).selectOption("No");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("link", { name: "See Honey Road" }).click();
+  await expect(page.getByText("Last verified December 30, 2026")).toBeVisible();
+  await page.getByRole("button", { name: "About Accessible Indoor Restroom" }).click();
+  await expect(page.getByText("Last verified December 20, 2026")).toBeVisible();
+  await noViolations(page);
   await page.goto("/community");
   await expect(page.getByText("1 of 33 places checked")).toBeVisible();
+});
+
+test("a new place can be added with photos and removed", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/add?new=1");
+  await page.getByRole("button", { name: "Save place" }).click();
+  await expect(page.getByRole("group", { name: "8 things to fix" })).toBeFocused();
+  await noViolations(page);
+  await page.getByRole("link", { name: "Add the place’s name." }).click();
+  await expect(page.getByLabel("Name (required)")).toBeFocused();
+  await page.getByLabel("Name (required)").fill("Test Cafe");
+  await page.getByLabel("Description (required)").fill("A place made up for this test.");
+  await page.getByLabel("Street address (required)").fill("1 Test St, Burlington, VT");
+  const map = page.locator(".picker canvas");
+  await expect(map).toBeVisible();
+  await map.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("Location chosen.")).toBeVisible();
+  await page.getByLabel("Categories (required)").selectOption("Cafe");
+  await page.getByRole("button", { name: "Add category" }).click();
+  await page.getByText("Hours of operation").click();
+  await page.getByText("Open 24 hours, every day").click();
+  await page.getByLabel("Step-Free Entrance").selectOption("Yes");
+  await page.getByLabel("Has Restrooms").selectOption("Yes");
+  await page.getByLabel("Add photos").setInputFiles(PHOTO);
+  await page.getByLabel("Describe photo 1 (required)").fill("A plain red door");
+  await page.getByRole("checkbox", { name: /This is accurate/ }).check();
+  await noViolations(page);
+  await page.getByRole("button", { name: "Save place" }).click();
+  await page.getByRole("link", { name: "See Test Cafe" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Test Cafe" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "A plain red door" })).toBeVisible();
+  await expect(page.getByText("Open now")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("img", { name: "A plain red door" })).toBeVisible();
+  await noViolations(page);
   await page.goto("/profile");
-  await expect(page.getByRole("listitem").filter({ hasText: "Restroom Scout" })).toContainText("Earned");
+  await expect(page.getByRole("listitem").filter({ hasText: "Add your first place" })).toContainText("Earned");
+  await expect(page.locator(".metrics div").filter({ hasText: "photo added" })).toContainText("1");
+  await page.getByRole("link", { name: "Test Cafe" }).click();
+  await page.getByRole("button", { name: "Remove this place" }).click();
+  await page.getByRole("button", { name: "Remove it" }).click();
+  await expect(page.getByRole("status")).toHaveText("33 places in Burlington");
+});
+
+test("profile name, photo, badges and settings", async ({ page }) => {
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await page.getByLabel("Display name").fill("Sam");
+  await page.getByLabel("Add photo").setInputFiles(PHOTO);
+  await expect(page.getByRole("img", { name: "Your profile photo" })).toBeVisible();
+  await noViolations(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.reload();
+  await expect(page.getByText("Sam", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your profile photo" })).toBeVisible();
+
+  const track = page.getByRole("list", { name: "Badges" });
+  const next = page.getByRole("button", { name: "Next badges" });
+  for (let i = 0; i < 5 && (await next.getAttribute("aria-disabled")) === "false"; i++) {
+    await next.click();
+    await page.waitForTimeout(500);
+  }
+  expect(await track.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("radio", { name: "Extra large" }).check();
+  await page.getByRole("radio", { name: "List" }).check();
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/settings", "/profile", "/add?new=1", "/places/flynn", "/"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-text", "largest");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320);
+  }
+  await expect(page.locator(".explore.show-list")).toBeVisible();
+  await page.goto("/settings");
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download my data" }).click()]);
+  expect(JSON.parse(readFileSync((await file.path())!, "utf8"))).toMatchObject({ name: "Sam", photos: [{ id: "me" }] });
   await page.getByRole("button", { name: "Clear my data" }).click();
   await page.getByRole("button", { name: "Clear everything" }).click();
-  await expect(page.getByRole("status")).toHaveText("Your data was cleared.");
-  await page.goto("/community");
-  await expect(page.getByText("0 of 33 places checked")).toBeVisible();
+  await expect(page.getByText("Your data was cleared.")).toBeVisible();
+  await page.goto("/profile");
+  await expect(page.getByText("Add your name")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Your profile photo" })).toHaveCount(0);
 });
 
 test("my needs filter the places", async ({ page }) => {
@@ -151,5 +256,5 @@ test("my needs filter the places", async ({ page }) => {
   await page.getByRole("button", { name: "Filters" }).click();
   await page.getByRole("checkbox", { name: "Everything in my needs" }).check();
   await page.getByRole("button", { name: "Show 1 place" }).click();
-  await expect(page.getByRole("status")).toHaveText("1 popular place in Burlington");
+  await expect(page.getByRole("status")).toHaveText("1 place in Burlington");
 });

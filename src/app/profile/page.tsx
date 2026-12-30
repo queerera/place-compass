@@ -1,60 +1,123 @@
 "use client";
 
-import { useState } from "react";
-import { RESTROOM_KEYS, type QuestionKey } from "@/lib/questions";
-import { clearDevice, useDevice } from "@/lib/store";
-
-const BADGES: { file: string; name: string; how: string; earned?: (keys: QuestionKey[]) => boolean }[] = [
-  { file: "first-place", name: "First Place", how: "Add your first place" },
-  { file: "restroom-scout", name: "Restroom Scout", how: "Answer a restroom question", earned: (keys) => keys.some((k) => RESTROOM_KEYS.includes(k)) },
-  { file: "fact-checker", name: "Fact Checker", how: "Confirm other people’s answers" },
-  { file: "town-starter", name: "Town Starter", how: "Add the first places in a town" },
-  { file: "fresh-eyes", name: "Fresh Eyes", how: "Re-check older answers" },
-];
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { PhotoView } from "@/components/PhotoView";
+import { PlaceTile } from "@/components/PlaceTile";
+import { ME, preparePhoto, savePhotos, useAllPhotos, usePhotos } from "@/lib/photos";
+import { countAnswers, hasAnswers, lastVerified } from "@/lib/places";
+import { RESTROOM_KEYS } from "@/lib/questions";
+import { RUBRIC } from "@/lib/rubric";
+import { MAX_NAME, setName, useDevice } from "@/lib/store";
+import { BadgeCarousel } from "./BadgeCarousel";
 
 export default function Page() {
-  const { answers } = useDevice();
-  const [asking, setAsking] = useState(false);
-  const [cleared, setCleared] = useState(false);
-  const keys = Object.values(answers).flatMap((a) => Object.keys(a) as QuestionKey[]);
-  const helped = Object.values(answers).filter((a) => Object.keys(a).length > 0).length;
+  const { checks, added, saved, places } = useDevice();
+  const photos = useAllPhotos()?.filter((photo) => photo.placeId !== ME).length ?? 0;
+  const all = Object.values(checks);
+  const count = (keys?: readonly string[]) => all.reduce((sum, check) => sum + countAnswers(check, keys), 0);
+  const total = count();
+  const restrooms = count(RESTROOM_KEYS);
+  const mine = places.filter((p) => p.own || hasAnswers(p)).sort((a, b) => (lastVerified(b) ?? "").localeCompare(lastVerified(a) ?? ""));
+  const days = new Set(all.flatMap((check) => Object.values(check.dates))).size;
+  const metrics = [
+    { value: total, one: "answer given", many: "answers given" },
+    { value: all.filter(hasAnswers).length, one: "place helped", many: "places helped" },
+    { value: added.length, one: "place added", many: "places added" },
+    { value: photos, one: "photo added", many: "photos added" },
+    { value: restrooms, one: "restroom answer", many: "restroom answers" },
+    { value: days, one: "day checking places", many: "days checking places" },
+    { value: all.filter((check) => check.notes).length, one: "note written", many: "notes written" },
+    { value: saved.length, one: "place saved", many: "places saved" },
+  ];
   return (
     <div className="page">
       <title>Profile | Place Compass</title>
-      <h1>Profile</h1>
-      <dl className="totals">
-        <div><dt>{keys.length === 1 ? "answer" : "answers"} given</dt><dd>{keys.length}</dd></div>
-        <div><dt>{helped === 1 ? "place" : "places"} helped</dt><dd>{helped}</dd></div>
+      <div className="card-head profile-top">
+        <h1 className="grow">Profile</h1>
+        <Link href="/settings" className="icon-button" aria-label="Settings"><Icon name="gear" size={28} /></Link>
+      </div>
+      <Person />
+      <h2>Your impact</h2>
+      <dl className="metrics">
+        {metrics.map(({ value, one, many }) => <div key={many}><dt>{value === 1 ? one : many}</dt><dd>{value}</dd></div>)}
       </dl>
-      <h2>Badges</h2>
-      <ul className="plain badges">
-        {BADGES.map(({ file, name, how, earned }) => {
-          const has = earned?.(keys) ?? false;
+      <BadgeCarousel did={{ restrooms, added: added.length }} />
+      <h2>What you’ve checked</h2>
+      <ul className="plain topics">
+        {RUBRIC.map((section) => {
+          const given = count(section.items.map((item) => item.key));
           return (
-            <li key={file}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/badges/${file}.svg`} alt="" width={86} height={86} className={has ? undefined : "locked"} />
-              <strong>{name}</strong>
-              <span>{how}</span>
-              <span className="quiet">{has ? "Earned" : "Not yet"}</span>
+            <li key={section.key}>
+              <p><span className="grow">{section.title}</span><strong>{given}</strong></p>
+              <div className="topic-bar" aria-hidden="true"><span style={{ width: `${total ? (given / total) * 100 : 0}%` }} /></div>
             </li>
           );
         })}
       </ul>
-      <h2>Your data</h2>
-      <p>This test version has no accounts. Your answers, needs and saved places stay on this device.</p>
-      {asking ? (
-        <div className="panel" role="group" aria-label="Confirm clearing">
-          <p>Clear your answers, needs and saved places? This can’t be undone.</p>
-          <div className="button-row">
-            <button type="button" className="button" onClick={() => { clearDevice(); setAsking(false); setCleared(true); }}>Clear everything</button>
-            <button type="button" className="button secondary" autoFocus onClick={() => setAsking(false)}>Keep it</button>
-          </div>
-        </div>
+      <h2>Places you’ve helped</h2>
+      {mine.length === 0 ? (
+        <div className="panel"><p>None yet. Pick a place you know and answer a few questions.</p><Link href="/add">Add or update a place</Link></div>
       ) : (
-        <button type="button" className="button secondary" onClick={() => { setAsking(true); setCleared(false); }}>Clear my data</button>
+        <ul className="plain tiles">{mine.slice(0, 5).map((p) => <PlaceTile key={p.id} place={p} />)}</ul>
       )}
-      <p role="status">{cleared ? "Your data was cleared." : ""}</p>
+      {mine.length > 5 && <p>And {mine.length - 5} more.</p>}
     </div>
+  );
+}
+
+/** Photo and display name. Both stay on this device. */
+function Person() {
+  const { name } = useDevice();
+  const photo = usePhotos(ME)?.[0];
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  const was = useRef(false);
+  useEffect(() => {
+    if (editing) input.current?.focus();
+    else if (was.current) edit.current?.focus();
+    was.current = editing;
+  }, [editing]);
+
+  const choose = async (file?: File) => {
+    if (!file) return;
+    try {
+      await savePhotos(ME, [{ id: ME, placeId: ME, blob: await preparePhoto(file, 512), alt: "", credit: "" }]);
+      setMessage("Photo saved.");
+    } catch {
+      setMessage("That photo couldn’t be used. Try a JPEG or PNG photo.");
+    }
+  };
+
+  return (
+    <section className="person" aria-label="Your name and photo">
+      <div className="avatar">{photo ? <PhotoView blob={photo.blob} alt="Your profile photo" /> : <Icon name="user" size={52} />}</div>
+      <div className="grow">
+        {editing ? (
+          <form className="field" onSubmit={(e) => { e.preventDefault(); setName(input.current?.value ?? ""); setEditing(false); setMessage("Profile saved."); }}>
+            <label htmlFor="display-name">Display name</label>
+            <input id="display-name" ref={input} defaultValue={name} maxLength={MAX_NAME} autoComplete="nickname" aria-describedby="display-name-hint" />
+            <p id="display-name-hint" className="quiet">It doesn’t have to be your legal name.</p>
+            <div className="button-row">
+              <label className="button secondary small file"><Icon name="camera" size={22} />{photo ? "Change photo" : "Add photo"}
+                <input type="file" accept="image/*" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              {photo && <button type="button" className="button secondary small" onClick={() => savePhotos(ME, []).then(() => setMessage("Photo removed."))}>Remove photo</button>}
+              <button type="submit" className="button small">Done</button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <p className="big"><strong>{name ?? "Add your name"}</strong></p>
+            <p className="quiet">Only on this device</p>
+            <button ref={edit} type="button" className="button secondary small" onClick={() => { setEditing(true); setMessage(""); }}>Edit profile</button>
+          </>
+        )}
+        <p role="status">{message}</p>
+      </div>
+    </section>
   );
 }

@@ -1,7 +1,4 @@
-/**
- * The quick-check questions. Keys and values match the Queer Era rubric, so
- * answers can move between the two databases without translation.
- */
+/** The values match the Queer Era rubric. */
 export const ANSWERS = ["yes", "no", "sometimes", "unsure"] as const;
 export type Answer = (typeof ANSWERS)[number];
 /** What a place can hold: an answer, or nothing yet. */
@@ -15,6 +12,10 @@ export const ANSWER_LABELS: Record<AnswerValue, string> = {
   not_set: "Not answered yet",
 };
 
+/**
+ * The five questions used for filters, needs and town goals. The full list is in
+ * rubric.ts, and these keys are part of it.
+ */
 export const QUESTIONS = [
   {
     key: "step_free_entrance",
@@ -54,7 +55,8 @@ export const CARD_QUESTIONS = QUESTIONS.filter((q) =>
 );
 
 export type QuestionKey = (typeof QUESTIONS)[number]["key"];
-export type AnswerSet = Record<QuestionKey, AnswerValue>;
+/** Answers by rubric key. A missing key means nobody has answered. */
+export type Answers = Partial<Record<string, Answer>>;
 
 export const RESTROOM_KEYS: readonly QuestionKey[] = [
   "has_restrooms",

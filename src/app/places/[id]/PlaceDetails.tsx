@@ -1,32 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { AnswerRow } from "@/components/AnswerRow";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AnswerMark } from "@/components/AnswerRow";
+import { CategoryPills } from "@/components/CategoryPills";
+import { DirectionsLink } from "@/components/DirectionsLink";
 import { Icon } from "@/components/Icon";
+import { PhotoView } from "@/components/PhotoView";
 import { Pin } from "@/components/Pin";
 import { SaveButton } from "@/components/SaveButton";
-import { answerSummary } from "@/lib/places";
-import { QUESTIONS } from "@/lib/questions";
-import { useDevice } from "@/lib/store";
+import { ShareButton } from "@/components/ShareButton";
+import { showDay } from "@/lib/dates";
+import { openNow, showHours } from "@/lib/hours";
+import { usePhotos } from "@/lib/photos";
+import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, type OwnPlace, type Place } from "@/lib/places";
+import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
+import { ALIGNMENTS, CAPACITY, DAYS, RUBRIC, SOCIALS } from "@/lib/rubric";
+import { removeOwnPlace, useDevice, useReady } from "@/lib/store";
 
+/** The order follows Queer Era's place page: photos, categories, name, details, then access answers. */
 export function PlaceDetails({ id }: { id: string }) {
   const { places, needs } = useDevice();
+  const ready = useReady();
   const place = places.find((p) => p.id === id);
-  if (!place) return null;
+  if (!place) {
+    return (
+      <div className="page">
+        <h1>{ready ? "This place isn’t on this device" : "Loading…"}</h1>
+        {ready && <><p>In this test version, added places can only be seen on the device where they were added.</p><Link href="/" className="button">Find a place</Link></>}
+      </div>
+    );
+  }
   const unmet = QUESTIONS.filter((q) => needs.includes(q.key) && place.answers[q.key] !== "yes");
+  const { own } = place;
+  const alignment = ALIGNMENTS.find((a) => a.value === own?.alignment);
 
   return (
-    <div className="page">
+    <div className="page place-page">
       <Link href="/" className="back"><Icon name="back" size={22} />All places</Link>
+      <Gallery place={place} />
+      <CategoryPills categories={categoriesOf(place)} />
       <div className="card-head">
-        <Pin place={place} size={64} />
-        <div className="grow">
-          <h1>{place.name}</h1>
-          <p>{place.type}</p>
-          <p className="quiet">{place.address}. {answerSummary(place)}.</p>
-        </div>
+        <h1 className="grow">{place.name}</h1>
         <SaveButton id={place.id} name={place.name} />
+        {!own && <ShareButton id={place.id} name={place.name} />}
       </div>
+      <div className="boxes">
+        <div className="box">
+          <p className="with-icon"><Icon name="pin" size={20} />{fullAddress(place)}</p>
+          <DirectionsLink place={place} />
+        </div>
+        {own?.phone && <div className="box"><p className="with-icon"><Icon name="phone" size={20} /><a href={`tel:${own.phone.replace(/[^\d+]/g, "")}`}>{own.phone}</a></p></div>}
+      </div>
+      {own && <OpenHours own={own} />}
+      {alignment && (
+        <div>
+          <h2>Queer affirming status</h2>
+          <p><span className="pill pill-0">{alignment.label}</span></p>
+          <p className="quiet">{alignment.help}</p>
+        </div>
+      )}
+      {own?.description && <div><h2>About</h2><p className="as-typed">{own.description}</p></div>}
+      {own && <Links own={own} />}
       {needs.length > 0 && (
         <div className="panel">
           <strong>Meets {needs.length - unmet.length} of your {needs.length} needs</strong>
@@ -34,10 +70,123 @@ export function PlaceDetails({ id }: { id: string }) {
           <Link href="/needs">Change my needs</Link>
         </div>
       )}
-      <h2>Answers</h2>
-      <ul className="plain ruled">{QUESTIONS.map((q) => <AnswerRow key={q.key} label={q.label} value={place.answers[q.key]} />)}</ul>
-      <Link href={`/add?place=${place.id}`} className="button">Add or fix answers</Link>
+      <AccessBox place={place} />
+      <Link href={`/add?place=${place.id}`} className="button">{hasAnswers(place) ? "Update answers or photos" : "Add answers or photos"}</Link>
       <p className="quiet">Answers come from the community. They are not legal ADA findings.</p>
+      {own && <RemovePlace id={place.id} name={place.name} />}
+    </div>
+  );
+}
+
+function Gallery({ place }: { place: Place }) {
+  const photos = usePhotos(place.id);
+  const [index, setIndex] = useState(0);
+  const photo = photos?.[index] ?? photos?.[0];
+  if (!photo || !photos) return <div className="hero hero-empty"><Pin place={place} size={96} /><p>No photos yet</p></div>;
+  return (
+    <div>
+      <figure className="hero">
+        <PhotoView blob={photo.blob} alt={photo.alt} />
+        {photo.credit && <figcaption>Photo: {photo.credit}</figcaption>}
+      </figure>
+      {photos.length > 1 && (
+        <div className="thumbs">
+          {photos.map((p, i) => (
+            <button key={p.id} type="button" aria-pressed={p === photo} aria-label={`Show photo ${i + 1}: ${p.alt}`} onClick={() => setIndex(i)}><PhotoView blob={p.blob} alt="" /></button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OpenHours({ own }: { own: OwnPlace }) {
+  if (!own.alwaysOpen && !Object.values(own.hours).some(Boolean)) return null;
+  const open = own.alwaysOpen || openNow(own.hours);
+  return (
+    <details className="fold">
+      <summary><Icon name="clock" size={22} /><span className="grow"><strong>Hours of operation</strong><span className={open ? "open" : "closed"}>{open ? "Open now" : "Closed now"}</span></span><Icon name="down" /></summary>
+      {own.alwaysOpen ? <p>Open 24 hours, every day</p> : (
+        <dl className="hours">{DAYS.map((day) => <div key={day}><dt>{day}</dt><dd>{showHours(own.hours[day])}</dd></div>)}</dl>
+      )}
+    </details>
+  );
+}
+
+function Links({ own }: { own: OwnPlace }) {
+  const links = [
+    ...(own.website ? [{ label: own.website.replace(/^https?:\/\/(www\.)?|\/$/g, ""), href: own.website }] : []),
+    ...SOCIALS.flatMap(({ key, label, ...more }) => {
+      const given = own.social[key];
+      if (!given) return [];
+      return ["base" in more ? { label: `${label}: @${given}`, href: more.base + encodeURIComponent(given) } : { label, href: given }];
+    }),
+  ];
+  if (!links.length) return null;
+  return (
+    <div className="box">
+      <h2>Links and social</h2>
+      <ul className="plain">{links.map(({ label, href }) => <li key={href}><a className="with-icon tap" href={href} target="_blank" rel="noopener noreferrer"><Icon name="link" size={20} />{label}</a></li>)}</ul>
+    </div>
+  );
+}
+
+function AccessBox({ place }: { place: Place }) {
+  const verified = lastVerified(place);
+  const has = (key: string) => (key === CAPACITY ? place.capacity !== undefined : place.answers[key] !== undefined);
+  return (
+    <section className="access" aria-labelledby="access-title">
+      <h2 id="access-title">Accessibility and wellbeing</h2>
+      <p>{verified ? <><strong>Last verified {showDay(verified)}</strong><br /></> : <><strong>Not verified yet</strong><br /></>}{answerSummary(place)}</p>
+      <ul className="plain legend" aria-hidden="true">{ANSWERS.map((a) => <li key={a}><AnswerMark value={a} size={22} />{ANSWER_LABELS[a]}</li>)}</ul>
+      {RUBRIC.map((section) => {
+        const given = section.items.filter((item) => has(item.key));
+        const open = section.items.filter((item) => !has(item.key));
+        return (
+          <div key={section.key} className="access-group">
+            <h3>{section.title}</h3>
+            {given.length > 0 && <ul className="plain two-columns">{given.map((item) => <AnswerItem key={item.key} item={item} place={place} />)}</ul>}
+            {open.length > 0 && (
+              <details className="unanswered">
+                <summary>{open.length} not answered yet<Icon name="down" size={20} /></summary>
+                <ul>{open.map((item) => <li key={item.key}>{item.label}</li>)}</ul>
+              </details>
+            )}
+          </div>
+        );
+      })}
+      {place.notes && <div><h3>Notes</h3><p className="as-typed">{place.notes}</p></div>}
+    </section>
+  );
+}
+
+function AnswerItem({ item, place }: { item: { key: string; label: string; help: string }; place: Place }) {
+  const [open, setOpen] = useState(false);
+  const value = place.answers[item.key];
+  const day = place.dates[item.key];
+  return (
+    <li>
+      <div className="answer-row">
+        {value ? <AnswerMark value={value} /> : <span className="number" aria-hidden="true">#</span>}
+        <span className="grow">{item.label}: <strong>{value ? ANSWER_LABELS[value] : place.capacity}</strong></span>
+        <button type="button" className="icon-button" aria-expanded={open} aria-label={`About ${item.label}`} onClick={() => setOpen(!open)}><Icon name="info" size={22} /></button>
+      </div>
+      {open && <p className="row-help">{item.help}{day && <><br />Last verified {showDay(day)}</>}</p>}
+    </li>
+  );
+}
+
+function RemovePlace({ id, name }: { id: string; name: string }) {
+  const [asking, setAsking] = useState(false);
+  const router = useRouter();
+  if (!asking) return <button type="button" className="text-button" onClick={() => setAsking(true)}>Remove this place</button>;
+  return (
+    <div className="panel" role="group" aria-label="Confirm removing">
+      <p>Remove {name}, its answers and its photos? This can’t be undone.</p>
+      <div className="button-row">
+        <button type="button" className="button" onClick={() => { router.push("/"); removeOwnPlace(id); }}>Remove it</button>
+        <button type="button" className="button secondary" autoFocus onClick={() => setAsking(false)}>Keep it</button>
+      </div>
     </div>
   );
 }

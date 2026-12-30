@@ -5,13 +5,12 @@ import type { Map as LibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Place } from "@/lib/places";
+import { createMap } from "./createMap";
 import { Icon } from "./Icon";
-import { MAP_STYLE } from "./mapStyle";
 import { Pin } from "./Pin";
 
 /** Pins closer than this many pixels are shown as one numbered group. */
 const GROUP_DISTANCE = 58;
-const LIMITS: [[number, number], [number, number]] = [[-73.37, 44.435], [-73.165, 44.548]];
 
 interface Group { places: Place[]; lon: number; lat: number }
 
@@ -56,19 +55,9 @@ export function PlaceMap({ places, selectedId, onSelect, onBackground, describe 
     let gone = false;
     (async () => {
       try {
-        const lib = await import("maplibre-gl");
-        // Load the label font first, or the first labels are drawn in another one.
-        await document.fonts.load('16px "Atkinson Hyperlegible Next"').catch(() => {});
-        if (gone || !box.current) return;
-        lib.setWorkerUrl(`${location.origin}/maplibre/maplibre-gl-worker.mjs`);
-        created = new lib.Map({
-          container: box.current, style: MAP_STYLE, maxBounds: LIMITS, maxZoom: 19,
-          center: [-73.2135, 44.4775], zoom: 14.6,
-          dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false,
-          locale: { "Map.Title": "Map of Burlington. Every place on it is also in the list." },
-        });
-        created.touchZoomRotate.disableRotation();
-        created.keyboard.disableRotation();
+        if (!box.current) return;
+        created = await createMap(box.current, { center: [-73.2135, 44.4775], zoom: 14.6, title: "Map of Burlington. Every place on it is also in the list." });
+        if (gone) return created.remove();
         const now = created;
         // Regroup pins a few times during a zoom, and once when the map stops.
         now.on("zoom", () => setZoomStep(Math.round(now.getZoom() * 4)));
@@ -140,8 +129,12 @@ export function PlaceMap({ places, selectedId, onSelect, onBackground, describe 
     if (!map || !place) return;
     const { x, y } = map.project([place.lon, place.lat]);
     const { clientWidth: width, clientHeight: height } = map.getContainer();
-    if (x < 40 || x > width - 76 || y < 190 || y > height * 0.55) {
-      map.easeTo({ center: [place.lon, place.lat], offset: [0, -height * 0.08] });
+    const card = map.getContainer().closest(".explore-map")?.querySelector<HTMLElement>(".place-card")?.offsetHeight ?? 0;
+    const top = width < 720 ? 170 : 60;
+    const bottom = height - card;
+    const alone = latest.current.length === 1;
+    if (alone || x < 40 || x > width - 76 || y < top + 20 || y > bottom - 10) {
+      map.easeTo({ center: [place.lon, place.lat], zoom: alone ? Math.max(map.getZoom(), 16.5) : map.getZoom(), offset: [0, (top + bottom) / 2 + 24 - height / 2] });
     }
   }, [map, selectedId]);
 

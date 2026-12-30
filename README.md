@@ -2,7 +2,7 @@
 
 Know before you go. Place Compass is a community map of how accessible places are, starting in New England. It is a Queer Era project.
 
-This is an early test version. It covers 33 popular places in Burlington, Vermont. They are real, but nobody has checked them yet, so every answer starts empty. There are no accounts, and answers stay on your device.
+This is an early test version. It covers 33 popular places in Burlington, Vermont. They are real, but nobody has checked them yet, so every answer starts empty. There are no accounts. Places, answers, photos and profiles stay on the device where they were added.
 
 ## Run it
 
@@ -25,9 +25,13 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 
 ## How it is built
 
-- `src/lib/questions.ts`: the questions. Keys match the Queer Era rubric.
+- `src/data/rubric.json`: all 56 questions, copied from the Queer Era rubric. If a question changes there, change it here too.
+- `src/lib/questions.ts`: the five main questions, used for filters and needs. Their keys are part of the rubric.
+- `src/app/add/PlaceForm.tsx`: the form for new places and for updating a place. Each answer keeps the day it was last verified.
+- `src/lib/photos.ts`: photos, kept in the browser's IndexedDB. Every photo is shrunk and loses its hidden location data.
+- `src/lib/pages.tsx`: the policies and the About page. The policies are drafts that Queer Era must review before launch.
 - `src/data/burlington.json`: the places. `src/lib/places.ts` reads them, searches them and chooses pin pictures.
-- `src/lib/store.ts`: saved places, needs and answers, kept on the device.
+- `src/lib/store.ts`: saved places, needs, answers, added places, display name and settings, kept on the device.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre from `public/map/burlington.geojson`. It uses no outside map service, so nobody else learns where people look.
 - `scripts/build_burlington.py`: rebuilds both files from Overture Maps.
 - `public/pins`: map pins. Shape shows the step-free answer; the small badge shows restrooms.

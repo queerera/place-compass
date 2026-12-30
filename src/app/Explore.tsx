@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AnswerRow } from "@/components/AnswerRow";
 import { Icon } from "@/components/Icon";
-import { Pin } from "@/components/Pin";
 import { PlaceMap } from "@/components/PlaceMap";
+import { PlaceTile } from "@/components/PlaceTile";
 import { hasAnswers, searchPlaces, type Place } from "@/lib/places";
 import { ANSWER_LABELS, CARD_QUESTIONS, type QuestionKey } from "@/lib/questions";
 import { useDevice } from "@/lib/store";
@@ -13,15 +11,16 @@ import { FilterSheet } from "./FilterSheet";
 import { PlaceCard } from "./PlaceCard";
 
 const describe = (p: Place) =>
-  hasAnswers(p) ? CARD_QUESTIONS.map((q) => `${q.label}: ${ANSWER_LABELS[p.answers[q.key]]}`).join(". ") : "No answers yet";
+  hasAnswers(p) ? CARD_QUESTIONS.map((q) => `${q.label}: ${ANSWER_LABELS[p.answers[q.key] ?? "not_set"]}`).join(". ") : "No answers yet";
 
 export function Explore() {
-  const { places, needs } = useDevice();
+  const { places, needs, prefs } = useDevice();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<QuestionKey[]>([]);
   const [useNeeds, setUseNeeds] = useState(false);
   const [filtering, setFiltering] = useState(false);
-  const [view, setView] = useState<"map" | "list">("map");
+  const [chosenView, setView] = useState<"map" | "list">();
+  const view = chosenView ?? prefs.start;
   const [selectedId, setSelectedId] = useState<string>();
   const mapArea = useRef<HTMLElement>(null);
 
@@ -78,7 +77,7 @@ export function Explore() {
           </button>
         </div>
         <div className="count-row">
-          <p role="status">{shown.length} popular {shown.length === 1 ? "place" : "places"} in Burlington</p>
+          <p role="status">{shown.length} {shown.length === 1 ? "place" : "places"} in Burlington</p>
           <button type="button" className="view-switch" onClick={() => setView(view === "map" ? "list" : "map")}>
             <Icon name={view === "map" ? "list" : "map"} size={22} />
             {view === "map" ? "List" : "Map"}
@@ -88,20 +87,7 @@ export function Explore() {
 
       <section className="explore-list" aria-label="List of places">
         {shown.length === 0 ? nothing : (
-          <ul className="plain">
-            {shown.map((p) => (
-              <li key={p.id} className="place-row">
-                <Pin place={p} />
-                <div className="grow">
-                  <h2><Link href={`/places/${p.id}`}>{p.name}</Link></h2>
-                  <p className="quiet">{p.type}, {p.address}</p>
-                  {hasAnswers(p)
-                    ? <ul className="plain">{CARD_QUESTIONS.map((q) => <AnswerRow key={q.key} label={q.label} value={p.answers[q.key]} />)}</ul>
-                    : <p>No answers yet</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <ul className="plain tiles">{shown.map((p) => <PlaceTile key={p.id} place={p} />)}</ul>
         )}
       </section>
 

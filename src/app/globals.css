@@ -82,13 +82,24 @@ main:focus, h1:focus { outline: none; }
 .count-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .show-map .explore-list, .show-list .explore-map { display: none; }
 .place-row { display: flex; gap: .75rem; padding: 1rem; border-top: 1px solid var(--line); }
-.empty { padding: 1rem; }
-.map { position: relative; overflow: hidden; border-block: 1px solid var(--line); }
-.map > svg { display: block; width: 100%; height: auto; }
-.map li { position: absolute; transform: translate(-50%, -94%); }
+.empty { padding: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+.map-card .empty { padding: 0; }
+.map { position: relative; border-block: 1px solid var(--line); }
+.map-box { height: 37vh; min-height: 17rem; font: inherit; }
+.map li { position: absolute; left: 0; top: 0; will-change: transform; }
+.map li:hover { z-index: 1; }
 .map li:has([aria-pressed="true"]) { z-index: 2; }
+.map li:has(:focus-visible) { z-index: 3; }
 .map-pin { display: block; padding: 0; border: 0; border-radius: 12px; background: transparent; }
 .map-pin[aria-pressed="true"] { background: rgb(255 255 255 / .85); box-shadow: 0 0 0 3px var(--ink); }
+.map-group { width: 48px; height: 48px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: var(--pine); box-shadow: 0 0 0 2px var(--pine); color: #fff; font-size: 1.125rem; font-weight: 800; }
+.map-group[data-selected] { box-shadow: 0 0 0 3px var(--ink); }
+.map-group:hover { background: var(--deep); }
+.map-buttons { position: absolute; top: .75rem; right: .75rem; display: flex; flex-direction: column; gap: .5rem; }
+.map-buttons button { width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; padding: 0; background: #fff; border: 2px solid var(--pine); border-radius: 12px; color: var(--pine); }
+.map-buttons button:hover { background: var(--mist); }
+.map-credit { padding: .3rem 1rem; background: #fff; color: var(--slate); font-size: .875rem; }
+.map-message { position: absolute; inset: 30% 1rem auto; padding: 1rem; background: #fff; border-radius: 12px; }
 .map-card { padding: 1rem; display: flex; flex-direction: column; gap: .6rem; }
 
 .checks { border: 0; margin: 0; padding: 0; }
@@ -130,7 +141,7 @@ progress::-moz-progress-bar { background: #4a1d78; }
   .explore { display: grid; grid-template: auto 1fr / 26rem 1fr; align-items: start; }
   .show-map .explore-list, .show-list .explore-map { display: block; }
   .explore-map { grid-area: 1 / 2 / 3 / 3; position: sticky; top: 0; border-left: 1px solid var(--line); }
-  .explore-map .map { max-height: 62vh; }
+  .map-box { height: 58vh; }
   .view-switch { display: none; }
   .map-card { max-width: 32rem; }
 }

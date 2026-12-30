@@ -5,6 +5,7 @@ import { AnswerRow } from "@/components/AnswerRow";
 import { Icon } from "@/components/Icon";
 import { Pin } from "@/components/Pin";
 import { SaveButton } from "@/components/SaveButton";
+import { answerSummary } from "@/lib/places";
 import { QUESTIONS } from "@/lib/questions";
 import { useDevice } from "@/lib/store";
 
@@ -21,7 +22,8 @@ export function PlaceDetails({ id }: { id: string }) {
         <Pin place={place} size={64} />
         <div className="grow">
           <h1>{place.name}</h1>
-          <p className="quiet">{place.type}, {place.miles} mi. {place.checked ? `Last checked ${place.checked}` : "Not checked yet"}.</p>
+          <p>{place.type}</p>
+          <p className="quiet">{place.address}. {answerSummary(place)}.</p>
         </div>
         <SaveButton id={place.id} name={place.name} />
       </div>

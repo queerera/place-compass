@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerMark, AnswerRow } from "@/components/AnswerRow";
 import { Icon } from "@/components/Icon";
 import { Pin } from "@/components/Pin";
-import { openQuestions, type Place } from "@/lib/places";
+import { openQuestions, searchPlaces, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS, type Answer, type QuestionKey } from "@/lib/questions";
 import { saveAnswers, useDevice } from "@/lib/store";
 
@@ -19,9 +19,7 @@ export function AddFlow() {
 
 function ChoosePlace({ places }: { places: Place[] }) {
   const [query, setQuery] = useState("");
-  const text = query.trim().toLowerCase();
-  const list = places
-    .filter((p) => `${p.name} ${p.type}`.toLowerCase().includes(text))
+  const list = searchPlaces(places, query)
     .sort((a, b) => openQuestions(b).length - openQuestions(a).length);
   return (
     <div className="page">

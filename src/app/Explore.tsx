@@ -5,10 +5,10 @@ import { useState } from "react";
 import { AnswerRow } from "@/components/AnswerRow";
 import { Icon } from "@/components/Icon";
 import { Pin } from "@/components/Pin";
-import { SampleMap } from "@/components/SampleMap";
+import { PlaceMap } from "@/components/PlaceMap";
 import { SaveButton } from "@/components/SaveButton";
 import { ANSWER_LABELS, type QuestionKey } from "@/lib/questions";
-import type { Place } from "@/lib/places";
+import { hasAnswers, searchPlaces, type Place } from "@/lib/places";
 import { useDevice } from "@/lib/store";
 
 /** `short` must be part of `label`, so voice control users can say what they see. */
@@ -26,16 +26,25 @@ export function Explore() {
   const [filters, setFilters] = useState<QuestionKey[]>([]);
   const [useNeeds, setUseNeeds] = useState(false);
   const [view, setView] = useState<"map" | "list">("map");
-  const [selectedId, setSelectedId] = useState("riverside-library");
+  const [selectedId, setSelectedId] = useState("church-street");
 
   const wanted = new Set([...filters, ...(useNeeds ? needs : [])]);
-  const text = query.trim().toLowerCase();
-  const shown = places.filter(
-    (p) => [...wanted].every((key) => p.answers[key] === "yes") && `${p.name} ${p.type}`.toLowerCase().includes(text),
-  );
+  const shown = searchPlaces(places, query).filter((p) => [...wanted].every((key) => p.answers[key] === "yes"));
   const selected = shown.find((p) => p.id === selectedId) ?? shown[0];
   const flip = (key: QuestionKey) =>
     setFilters((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]));
+
+  const showAll = () => {
+    setQuery("");
+    setFilters([]);
+    setUseNeeds(false);
+  };
+  const nothing = (
+    <div className="empty">
+      <p>{wanted.size > 0 ? "No places match. Most places don’t have answers yet, so filters may hide places that would work for you." : "No places match your search."}</p>
+      <button type="button" className="button secondary" onClick={showAll}>Show all places</button>
+    </div>
+  );
 
   const filterChip = ({ key, label, short }: (typeof FILTERS)[number]) => (
     <button key={key} type="button" className="chip" aria-label={label} aria-pressed={filters.includes(key)} onClick={() => flip(key)}>
@@ -65,7 +74,7 @@ export function Explore() {
           )}
         </div>
         <div className="count-row">
-          <p role="status">{shown.length} {shown.length === 1 ? "place" : "places"}, nearest first</p>
+          <p role="status">{shown.length} popular {shown.length === 1 ? "place" : "places"} in Burlington</p>
           <button type="button" className="button secondary small view-switch" onClick={() => setView(view === "map" ? "list" : "map")}>
             <Icon name={view === "map" ? "list" : "map"} size={22} />
             {view === "map" ? "List" : "Map"}
@@ -75,7 +84,7 @@ export function Explore() {
 
       <section className="explore-list" aria-label="List of places">
         {shown.length === 0 ? (
-          <p className="empty">No places match. Try fewer filters or a different search.</p>
+          nothing
         ) : (
           <ul className="plain">
             {shown.map((p) => (
@@ -83,8 +92,10 @@ export function Explore() {
                 <Pin place={p} />
                 <div className="grow">
                   <h2><Link href={`/places/${p.id}`}>{p.name}</Link></h2>
-                  <p className="quiet">{p.type}, {p.miles} mi</p>
-                  <ul className="plain">{FILTERS.map((f) => <AnswerRow key={f.key} label={f.label} value={p.answers[f.key]} />)}</ul>
+                  <p className="quiet">{p.type}, {p.address}</p>
+                  {hasAnswers(p)
+                    ? <ul className="plain">{FILTERS.map((f) => <AnswerRow key={f.key} label={f.label} value={p.answers[f.key]} />)}</ul>
+                    : <p>No answers yet</p>}
                 </div>
               </li>
             ))}
@@ -93,22 +104,31 @@ export function Explore() {
       </section>
 
       <section className="explore-map" aria-label="Map">
-        <SampleMap places={shown} selectedId={selected?.id} onSelect={setSelectedId} describe={describe} />
+        <PlaceMap places={shown} selectedId={selected?.id} onSelect={setSelectedId} describe={describe} />
         <div className="map-card" aria-live="polite">
           {selected ? (
             <>
               <div className="card-head">
                 <div className="grow">
                   <h2>{selected.name}</h2>
-                  <p className="quiet">{selected.type}, {selected.miles} mi</p>
+                  <p className="quiet">{selected.type}, {selected.address}</p>
                 </div>
                 <SaveButton id={selected.id} name={selected.name} />
               </div>
-              <ul className="plain">{FILTERS.map((f) => <AnswerRow key={f.key} label={f.label} value={selected.answers[f.key]} />)}</ul>
-              <Link href={`/places/${selected.id}`} className="button">See all answers</Link>
+              {hasAnswers(selected) ? (
+                <>
+                  <ul className="plain">{FILTERS.map((f) => <AnswerRow key={f.key} label={f.label} value={selected.answers[f.key]} />)}</ul>
+                  <Link href={`/places/${selected.id}`} className="button">See all answers</Link>
+                </>
+              ) : (
+                <>
+                  <p>No answers yet. Have you been here?</p>
+                  <Link href={`/add?place=${selected.id}`} className="button">Add the first answers</Link>
+                </>
+              )}
             </>
           ) : (
-            <p>No places match. Try fewer filters or a different search.</p>
+            nothing
           )}
         </div>
       </section>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Pin } from "@/components/Pin";
 import { TownPicture } from "@/components/TownPicture";
-import { isAnswered, openQuestions } from "@/lib/places";
+import { isAnswered, openQuestions, TOWN } from "@/lib/places";
 import { QUESTIONS } from "@/lib/questions";
 import { useDevice } from "@/lib/store";
 
@@ -16,7 +16,7 @@ export default function Page() {
   return (
     <div className="page">
       <title>Community | Place Compass</title>
-      <h1>Sample Town</h1>
+      <h1>{TOWN}</h1>
       <section className="town" aria-label="Town progress">
         <TownPicture share={checked / places.length} />
         <div>
@@ -36,7 +36,7 @@ export default function Page() {
       <h2>You can help nearby</h2>
       {help.length === 0 ? <p>Every place has its answers. Thank you!</p> : (
         <ul className="plain cards">
-          {help.map((p) => (
+          {help.slice(0, 5).map((p) => (
             <li key={p.id} className="card">
               <Pin place={p} />
               <div className="grow">
@@ -48,6 +48,7 @@ export default function Page() {
           ))}
         </ul>
       )}
+      {help.length > 5 && <Link href="/add" className="button secondary">See all {help.length} places</Link>}
     </div>
   );
 }

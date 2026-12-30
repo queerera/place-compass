@@ -29,6 +29,8 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 - `src/lib/questions.ts`: the five main questions, used for filters and needs. Their keys are part of the rubric.
 - `src/app/add/PlaceForm.tsx`: the form for new places and for updating a place. Each answer keeps the day it was last verified.
 - `src/lib/photos.ts`: photos, kept in the browser's IndexedDB. Every photo is shrunk and loses its hidden location data.
+- `src/components/PhotoCamera.tsx`: the camera opened by “Add photo” on a map card. `src/lib/labels.ts` lists the labels and the rubric questions each one offers. Labels are saved beside the photo, not drawn into it.
+- `src/lib/tracker.ts`: keeps labels on what they point at, by matching each camera frame with the last. It needs no motion sensors or WebXR, which iPhones don’t support in the browser. `tests/camera.mjpeg` is a made-up shop front that stands in for a camera in the tests.
 - `src/lib/pages.tsx`: the policies and the About page. The policies are drafts that Queer Era must review before launch.
 - `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
 - `src/lib/places.ts`: searches places and chooses pin pictures.

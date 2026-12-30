@@ -7,6 +7,7 @@ import { AnswerMark } from "@/components/AnswerRow";
 import { CategoryPills } from "@/components/CategoryPills";
 import { DirectionsLink } from "@/components/DirectionsLink";
 import { Icon } from "@/components/Icon";
+import { LabeledPicture } from "@/components/LabeledPicture";
 import { PhotoView } from "@/components/PhotoView";
 import { Pin } from "@/components/Pin";
 import { SaveButton } from "@/components/SaveButton";
@@ -14,7 +15,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { Tip } from "@/components/Tip";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
-import { usePhotos } from "@/lib/photos";
+import { usePhotos, type Photo } from "@/lib/photos";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, LISTED_ID, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, DAYS, RUBRIC, SOCIALS } from "@/lib/rubric";
@@ -105,8 +106,8 @@ function Gallery({ place }: { place: Place }) {
   if (!photo || !photos) return <div className="hero hero-empty"><Pin place={place} size={96} /><p>No photos yet</p></div>;
   return (
     <div>
-      <figure className="hero">
-        <PhotoView blob={photo.blob} alt={photo.alt} />
+      <figure className={photo.labels?.length ? "hero hero-labeled" : "hero"}>
+        {photo.labels?.length ? <Labeled key={photo.id} photo={photo} /> : <PhotoView blob={photo.blob} alt={photo.alt} />}
         {photo.credit && <figcaption>Photo: {photo.credit}</figcaption>}
       </figure>
       {photos.length > 1 && (
@@ -116,6 +117,16 @@ function Gallery({ place }: { place: Place }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The whole photo, uncropped, so every label stays on what it points at. */
+function Labeled({ photo }: { photo: Photo }) {
+  const [ratio, setRatio] = useState<number>();
+  return (
+    <div onLoadCapture={(e) => { if (e.target instanceof HTMLImageElement) setRatio(e.target.naturalWidth / e.target.naturalHeight); }}>
+      <LabeledPicture ratio={ratio ?? 1} labels={ratio ? photo.labels ?? [] : []}><PhotoView blob={photo.blob} alt={photo.alt} /></LabeledPicture>
     </div>
   );
 }

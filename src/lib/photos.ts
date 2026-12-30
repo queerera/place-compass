@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+import type { PhotoLabel } from "./labels";
 import { currentId } from "./places";
 
 /** Photos are too big for the storage used for answers, so they have their own. */
@@ -11,6 +12,8 @@ export interface Photo {
   /** Description for people who can't see the photo. */
   alt: string;
   credit: string;
+  /** What the photo points out. Kept beside the picture, not drawn into it, so it can be read aloud and changed. */
+  labels?: PhotoLabel[];
 }
 
 export const MAX_PHOTOS = 3;
@@ -68,16 +71,20 @@ export async function savePhotos(placeId: string, photos: Photo[]) {
  */
 export async function preparePhoto(file: File, maxSide = MAX_SIDE): Promise<Blob> {
   const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, maxSide / Math.max(picture.width, picture.height));
+  return toJpeg(picture, picture.width, picture.height, maxSide).finally(() => picture.close());
+}
+
+/** Draw a picture, or the camera's current frame, into a fresh JPEG. */
+export async function toJpeg(picture: CanvasImageSource, width: number, height: number, maxSide = MAX_SIDE): Promise<Blob> {
+  const scale = Math.min(1, maxSide / Math.max(width, height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(picture.width * scale);
-  canvas.height = Math.round(picture.height * scale);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
   const paint = canvas.getContext("2d");
   if (!paint) throw new Error("No canvas");
   paint.fillStyle = "#fff"; // Behind see-through pictures.
   paint.fillRect(0, 0, canvas.width, canvas.height);
   paint.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  picture.close();
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No picture"))), "image/jpeg", 0.85));
 }
 

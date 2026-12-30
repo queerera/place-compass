@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { AddPhoto } from "@/components/AddPhoto";
 import { AnswerRow } from "@/components/AnswerRow";
 import { CategoryPills } from "@/components/CategoryPills";
 import { DirectionsLink } from "@/components/DirectionsLink";
@@ -32,6 +33,7 @@ export function PlaceCard({ place, sharing, onSelect, onClose }: { place: Place;
         <button type="button" className="icon-button" aria-label={`Close ${place.name}`} onClick={onClose}><Icon name="close" /></button>
       </div>
       <div className="card-links">
+        <AddPhoto place={place} />
         <Link href={`/places/${place.id}`} className="button small">View details</Link>
         <DirectionsLink place={place} />
       </div>

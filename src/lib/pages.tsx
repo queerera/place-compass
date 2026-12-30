@@ -86,6 +86,7 @@ export const PAGES: InfoPage[] = [
         <p>We ask for your location only when you tap “Use my location”. It sets the pin for the place you are adding, and your live location isn’t saved or sent to us.</p>
         <h2>Photos</h2>
         <p>Photos are saved as new, smaller copies. That removes hidden details such as where and when they were taken.</p>
+        <p>The camera is on only while the camera screen is open. Its picture is never sent anywhere: labels follow what you point at using this device alone.</p>
         <h2>What our hosting company sees</h2>
         <p>Vercel hosts this app. Like any web host, it receives technical details when you open a page, such as your IP address, your browser and which page you opened. The app has no ads and no tracking tools, and it sets no cookies of its own.</p>
         <h2>Links to other apps</h2>

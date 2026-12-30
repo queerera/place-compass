@@ -205,6 +205,7 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 .number { flex: none; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--pale); border-radius: 50%; font-weight: 800; }
 .unanswered summary { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; color: var(--slate); font-weight: 700; cursor: pointer; list-style: none; }
 .unanswered ul { margin: 0; padding-left: 1.4rem; }
+.osm { display: flex; flex-direction: column; gap: .6rem; }
 
 .field { display: flex; flex-direction: column; gap: .4rem; }
 .field > label, .question label { font-weight: 700; }

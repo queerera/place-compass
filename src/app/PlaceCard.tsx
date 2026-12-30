@@ -10,6 +10,7 @@ import { PlaceArt } from "@/components/PlaceTile";
 import { SaveButton } from "@/components/SaveButton";
 import { useSwipeDown } from "@/components/useSwipeDown";
 import { showDay } from "@/lib/dates";
+import { useOsmFacts } from "@/lib/osmFacts";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, type Place } from "@/lib/places";
 import { CARD_QUESTIONS } from "@/lib/questions";
 
@@ -18,6 +19,7 @@ export function PlaceCard({ place, sharing, onSelect, onClose }: { place: Place;
   const card = useRef<HTMLDivElement>(null);
   useSwipeDown(card, onClose);
   const verified = lastVerified(place);
+  const osm = useOsmFacts(place.id);
   return (
     <div ref={card} className="sheet place-card">
       <span className="grabber" aria-hidden="true" />
@@ -42,6 +44,7 @@ export function PlaceCard({ place, sharing, onSelect, onClose }: { place: Place;
           <p className="quiet">{answerSummary(place)}{verified && `. Last verified ${showDay(verified)}.`}</p>
         </>
       ) : <p>No answers yet. <Link href={`/add?place=${place.id}`} className="tap">Add the first ones</Link></p>}
+      {osm && <p>OpenStreetMap has access facts for this place. <Link href={`/places/${place.id}#osm-title`} className="tap">See them</Link></p>}
       {place.listed && !hasAnswers(place) && <p className="quiet">From public maps. It may have moved or closed.</p>}
       {sharing.length > 0 && (
         <div>

@@ -14,6 +14,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { Tip } from "@/components/Tip";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
+import { useOsmFacts } from "@/lib/osmFacts";
 import { usePhotos } from "@/lib/photos";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, LISTED_ID, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
@@ -81,6 +82,7 @@ export function PlaceDetails({ id }: { id: string }) {
         </div>
       )}
       <AccessBox place={place} />
+      <OsmBox id={place.id} />
       <Link href={`/add?place=${place.id}`} className="button">{hasAnswers(place) ? "Update answers or photos" : "Add answers or photos"}</Link>
       {place.listed && <Source id={place.id} />}
       <p className="quiet">Answers come from the community. They are not legal ADA findings.</p>
@@ -89,12 +91,17 @@ export function PlaceDetails({ id }: { id: string }) {
   );
 }
 
+/** The page of an OpenStreetMap place, where anyone can correct it. */
+function osmLink(id: string) {
+  const [, letter, number] = /^osm-([nwr])(\d+)$/.exec(id) ?? [];
+  return letter && `https://www.openstreetmap.org/${{ n: "node", w: "way", r: "relation" }[letter]}/${number}`;
+}
+
 /** Where a place from public maps comes from, and where to correct it. */
 function Source({ id }: { id: string }) {
-  const [, letter, number] = /^osm-([nwr])(\d+)$/.exec(id) ?? [];
-  if (!letter) return <p className="quiet">The name and location come from <a href="https://overturemaps.org">Overture Maps</a>. The place may have moved or closed.</p>;
-  const kind = { n: "node", w: "way", r: "relation" }[letter];
-  return <p className="quiet">The name and location come from <a href={`https://www.openstreetmap.org/${kind}/${number}`}>OpenStreetMap</a>, where anyone can correct them. The place may have moved or closed.</p>;
+  const link = osmLink(id);
+  if (!link) return <p className="quiet">The name and location come from <a href="https://overturemaps.org">Overture Maps</a>. The place may have moved or closed.</p>;
+  return <p className="quiet">The name and location come from <a href={link}>OpenStreetMap</a>, where anyone can correct them. The place may have moved or closed.</p>;
 }
 
 function Gallery({ place }: { place: Place }) {
@@ -188,6 +195,31 @@ function AnswerItem({ item, place }: { item: { key: string; label: string; help:
       <span className="grow">{item.label}: <strong>{value ? ANSWER_LABELS[value] : place.capacity}</strong></span>
       <Tip label={item.label}>{item.help}{day && <><br /><strong>Last verified {showDay(day)}</strong></>}</Tip>
     </li>
+  );
+}
+
+/** What OpenStreetMap says. It stays apart from people's answers and never counts as one. */
+function OsmBox({ id }: { id: string }) {
+  const found = useOsmFacts(id);
+  if (!found) return null;
+  return (
+    <section className="box osm" aria-labelledby="osm-title">
+      <h2 id="osm-title">From OpenStreetMap</h2>
+      <p>Nobody here has checked this. It isn’t counted in the answers above.</p>
+      {found.facts.length > 0 && (
+        <ul className="plain two-columns">
+          {found.facts.map(({ key, label, help, value }) => (
+            <li key={key} className="answer-row has-tip">
+              <AnswerMark value={value} />
+              <span className="grow">{label}: <strong>{ANSWER_LABELS[value]}</strong></span>
+              <Tip label={`${label} on OpenStreetMap`}>{help}</Tip>
+            </li>
+          ))}
+        </ul>
+      )}
+      {found.note && <p>About wheelchair access: “{found.note}”</p>}
+      <p className="quiet">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. <a href={osmLink(id)}>Their record</a> was last edited {showDay(found.edited)}, but these facts may be older.</p>
+    </section>
   );
 }
 

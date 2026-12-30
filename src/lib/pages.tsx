@@ -36,6 +36,8 @@ export const PAGES: InfoPage[] = [
         <h2>Places</h2>
         <p>The starting list of places comes from the <a href="https://overturemaps.org">Overture Maps Foundation</a>, from records by Meta, Microsoft and BrightQuery, under the CDLA Permissive 2.0 license. We edited it by hand.</p>
         <p>The small dashed pins come straight from public maps and have not been checked here. That list combines © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the Overture Maps Foundation, and is available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>: <a href="https://github.com/queerera/place-compass/tree/main/scripts">see how it is made</a>, or write to us for a copy. Answers and photos added here are not part of it.</p>
+        <h2>Access facts from OpenStreetMap</h2>
+        <p>Some place pages have a “From OpenStreetMap” box, with facts such as wheelchair access or Wi-Fi. They are © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, from the data of December 21, 2026, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</a>. <a href="/openstreetmap/LICENSE.txt">The files are part of this app</a>. Nobody here has checked them, so they stay apart from people’s answers and don’t change the map or the filters. What OpenStreetMap doesn’t say, we leave out.</p>
         <h2>Map</h2>
         <p>The map is © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and the Overture Maps Foundation, under the Open Database License. It is drawn with MapLibre.</p>
         <h2>Accessibility questions</h2>

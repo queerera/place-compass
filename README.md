@@ -33,11 +33,13 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 - `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
 - `src/lib/places.ts`: searches places and chooses pin pictures.
 - `src/lib/listed.ts`: the only file that talks to the Place Compass database. It loads the public-map places in view, searches all of New England, and gets single places. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so a new list can’t lose it. The database itself is described on the `database` branch.
+- `src/lib/osmFacts.ts`: what OpenStreetMap says about access at a place, shown in its own box. It never changes pins, filters, counts or badges.
 - `src/lib/store.ts`: saved places, needs, answers, added places, display name and settings, kept on the device.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre. `mapFile.ts` reads the background map from our own storage, so no other map company learns where people look.
 - `scripts/build_burlington.py`: rebuilds `burlington.json` from Overture Maps.
 - `scripts/build_new_england_map.py`: rebuilds the background map of New England.
 - `scripts/build_public_places.py`: rebuilds the public-map places from OpenStreetMap and Overture Maps. It leaves out closed places, repeats, home businesses and shelters.
+- `scripts/build_openstreetmap_facts.py`: rebuilds `public/openstreetmap` from the OpenStreetMap planet file. Its `facts_of` decides which tags count as which question.
 - `public/pins`: map pins. Shape shows the step-free answer; the small badge shows restrooms.
 
 ## Where the data comes from
@@ -47,5 +49,6 @@ The files come from the Overture Maps release of 2026-12-16 and OpenStreetMap, a
 - Places (`src/data/burlington.json`): [Overture Maps Foundation](https://overturemaps.org), CDLA Permissive 2.0, from records by Meta, Microsoft and BrightQuery. Names, types and three locations were edited by hand, and closed places were left out.
 - Map (in our storage, with a small part in `tests/fixtures/map.pmtiles`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and Overture Maps Foundation, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Keep this file separate from the places and answers.
 - Public-map places (in our database, with the Burlington ones in `tests/fixtures/places.json`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data of 2026-12-21) and Overture Maps Foundation, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Keep names, addresses and locations from this list out of the other files and out of Queer Era.
+- OpenStreetMap access facts (`public/openstreetmap`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data of 2026-12-21), under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Keep them apart from people’s answers and out of Queer Era.
 
 This repository is public. Never commit passwords, keys or personal data.

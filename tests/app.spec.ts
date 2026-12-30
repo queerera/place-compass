@@ -396,3 +396,39 @@ test("without the database, the app says so and keeps working", async ({ page })
   await page.goto("/add");
   await expect(page.getByText("Places couldn’t be loaded, so some may be missing.")).toBeVisible();
 });
+
+test("OpenStreetMap facts have their own box and never count as answers", async ({ page }) => {
+  const row = ROWS.find((r) => /^osm-[nwr]\d+$/.test(r[0]) && once(r))!;
+  const [id, name] = row;
+  const file = `**/openstreetmap/${id.slice(-2)}.json`;
+  await page.route(file, (route) => route.fulfill({ json: { [id.slice(4)]: { edited: "2024-05-06", facts: { wheelchair: "sometimes", has_restrooms: "yes", cash_payment: "no", made_up: "yes" }, note: "One low step at the front" } } }));
+  await page.goto(`/places/${id}`);
+  const box = page.getByRole("region", { name: "From OpenStreetMap" });
+  await expect(box.getByRole("listitem")).toHaveText([/^Wheelchair access: Sometimes/, /^Has Restrooms: Yes/, /^Cash Payment Accepted: No/]);
+  await expect(box.getByText("last edited May 6, 2024")).toBeVisible();
+  await expect(box.getByText("“One low step at the front”")).toBeVisible();
+  await expect(page.getByText("No answers yet")).toBeVisible();
+  await expect(page.getByText("Not verified yet")).toBeVisible();
+  await noViolations(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  // On the map it stays a small unknown pin, outside the counted groups, and filters leave it out.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.getByRole("searchbox").fill(name);
+  const map = page.getByRole("region", { name: "Map", exact: true });
+  await expect(map.locator(`.map-pin.quiet[data-ids="${id}"]`)).toBeVisible();
+  await expect(map.locator(".map-pin:not(.quiet), .map-group")).toHaveCount(0);
+  await expect(page.locator(".place-card").getByText("OpenStreetMap has access facts")).toBeVisible();
+  await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByRole("checkbox", { name: "Has restrooms" }).check();
+  await expect(page.getByRole("button", { name: "Show 0 places" })).toBeVisible();
+
+  // Without the file, the page still works.
+  await page.unroute(file);
+  await page.route(file, (route) => route.abort());
+  await page.goto(`/places/${id}`);
+  await expect(page.getByText("No answers yet")).toBeVisible();
+  await expect(box).toHaveCount(0);
+});

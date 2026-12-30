@@ -14,7 +14,7 @@ spots = ",\n".join(
     f"'Burlington', 'VT', extensions.st_setsrid(extensions.st_makepoint({p['lon']}, {p['lat']}), 4326))"
     for p in places
 )
-out = ROOT / "supabase/migrations/20261230150100_seed.sql"
+out = ROOT / "supabase/migrations/20261230143539_seed.sql"
 out.write_text(f"""-- Written by scripts/build_seed.py.
 insert into public.rubric_questions (key, section, label, help, sort) values
 {rows};

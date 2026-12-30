@@ -351,3 +351,8 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
   .tip { border: 2px solid; }
   .nav-item[aria-current], .option:has(:checked), .choice label:has(:checked) { outline: 3px solid Highlight; }
 }
+
+.report fieldset { margin: 0; padding: 0; border: 0; }
+.report legend { padding: 0; font-weight: 700; }
+.email { overflow-wrap: anywhere; }
+.button[aria-disabled="true"] { opacity: 1; background: #fff; border: 2px dashed var(--slate); color: var(--slate); cursor: default; }

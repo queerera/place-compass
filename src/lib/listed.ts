@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { LISTED_ID, type Place, type PlaceIcon } from "./places";
+import { parseOwn, record } from "./parse";
+import { LISTED_ID, SHARED_ID, type Place, type PlaceIcon } from "./places";
 import type { Answers } from "./questions";
 
 /**
  * Places from public maps, and what people have shared about them, come from the
- * Place Compass database. This key only lets a browser read them.
+ * Place Compass database. This key only lets a browser read them. Writing also
+ * needs someone who is signed in: see account.ts.
  */
-const DATABASE = "https://oznmqvhbyoneewfhnfnu.supabase.co/rest/v1/rpc";
-const KEY = "sb_publishable_hIV-uChS-Jn-_2Wys7pgAw_V7KZ1xQC";
+export const SUPABASE = "https://oznmqvhbyoneewfhnfnu.supabase.co";
+const DATABASE = `${SUPABASE}/rest/v1/rpc`;
+export const KEY = "sb_publishable_hIV-uChS-Jn-_2Wys7pgAw_V7KZ1xQC";
 /** The most places the database gives for one area. */
 const MOST = 1000;
 export const NEW_ENGLAND = { west: -73.8, south: 40.9, east: -66.85, north: 47.55 };
@@ -18,9 +21,11 @@ export type Status = "loading" | "ready" | "failed";
 export interface Spot { lon: number; lat: number; zoom: number }
 export interface Bounds { west: number; south: number; east: number; north: number }
 
-interface Row {
+export interface Row {
   id: string; name: string; type: string; icon: PlaceIcon; address: string | null; town: string | null; state: string | null; lon: number; lat: number;
   notes?: string | null;
+  /** The rest of the form, for a place that a member added. */
+  details?: object | null;
   checks?: { answers?: Answers; dates?: Place["dates"]; capacity?: number | null } | null;
   total?: number;
 }
@@ -31,10 +36,12 @@ export const findListed = (id: string) => seen.get(id);
 
 function toPlace(row: Row): Place {
   const place: Place = {
-    id: row.id, name: row.name, type: row.type, icon: row.icon, lon: row.lon, lat: row.lat, listed: true,
+    id: row.id, name: row.name, type: row.type, icon: row.icon, lon: row.lon, lat: row.lat, listed: LISTED_ID.test(row.id),
     address: [row.address, row.town].filter(Boolean).join(", "), state: row.state ?? undefined,
     answers: row.checks?.answers ?? {}, dates: row.checks?.dates ?? {}, capacity: row.checks?.capacity ?? undefined, notes: row.notes ?? undefined,
   };
+  // Search results leave out the rest of the form, so what was loaded before stays.
+  if (SHARED_ID.test(row.id)) place.own = row.details ? parseOwn({ ...record(row.details), ...row }) : seen.get(row.id)?.own;
   seen.set(place.id, place);
   return place;
 }
@@ -169,7 +176,7 @@ export function useSearch(text: string, near: { lon: number; lat: number }) {
     : { query: "", places: [], total: 0, status: "ready" as const, more };
 }
 
-/* What people have shared, all of New England at once, because these places stand out at any zoom. */
+/* What people have shared, all of it at once, because these places stand out at any zoom. */
 
 interface Shared { places: Place[]; status: Status }
 const WAITING: Shared = { places: [], status: "loading" };
@@ -181,11 +188,23 @@ async function loadShared() {
   if (started) return;
   started = true;
   try {
-    shared = { places: (await ask("community_places_in_view", NEW_ENGLAND)).map(toPlace), status: "ready" };
+    shared = { places: (await ask("shared_places", {})).map(toPlace), status: "ready" };
   } catch {
     started = false;
     shared = { places: [], status: "failed" };
   }
+  listeners.forEach((listener) => listener());
+}
+
+export const sharedLoaded = () => shared.status === "ready";
+export const findShared = (id: string) => shared.places.find((p) => p.id === id);
+
+/** Show a place as the database now has it, or take it away when nothing about it is shared anymore. */
+export function putShared(id: string, row?: Row | null) {
+  const others = shared.places.filter((p) => p.id !== id);
+  shared = { ...shared, places: row ? [...others, toPlace(row)] : others };
+  const before = seen.get(id);
+  if (!row && before) seen.set(id, { ...before, answers: {}, dates: {}, capacity: undefined, notes: undefined });
   listeners.forEach((listener) => listener());
 }
 

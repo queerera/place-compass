@@ -6,20 +6,27 @@ import { Icon } from "@/components/Icon";
 import { PhotoView } from "@/components/PhotoView";
 import { PlaceTile } from "@/components/PlaceTile";
 import { ME, preparePhoto, savePhotos, useAllPhotos, usePhotos } from "@/lib/photos";
+import { reasonOf, useAccount } from "@/lib/account";
 import { countAnswers, hasAnswers, lastVerified } from "@/lib/places";
 import { RESTROOM_KEYS } from "@/lib/questions";
 import { RUBRIC } from "@/lib/rubric";
-import { MAX_NAME, setName, useDevice } from "@/lib/store";
+import { sharePlace, SHARE_PROBLEMS, waitingToShare } from "@/lib/share";
+import { MAX_NAME, mergeChecks, setName, useKnown, useDevice } from "@/lib/store";
 import { BadgeCarousel } from "./BadgeCarousel";
 
 export default function Page() {
-  const { checks, added, saved, places } = useDevice();
+  const { checks: here, added: addedHere, saved, places: known } = useKnown();
+  const { activity } = useAccount();
+  // What this person shared from any device, and what is only on this one.
+  const checks = { ...activity.checks, ...Object.fromEntries(Object.entries(here).map(([id, check]) => [id, activity.checks[id] ? mergeChecks(check, activity.checks[id]) : check])) };
+  const added = [...activity.added, ...addedHere.map((p) => p.id)];
+  const places = known.filter((p) => checks[p.id] || added.includes(p.id));
   const photos = useAllPhotos()?.filter((photo) => photo.placeId !== ME).length ?? 0;
   const all = Object.values(checks);
   const count = (keys?: readonly string[]) => all.reduce((sum, check) => sum + countAnswers(check, keys), 0);
   const total = count();
   const restrooms = count(RESTROOM_KEYS);
-  const mine = places.filter((p) => p.own || hasAnswers(p)).sort((a, b) => (lastVerified(b) ?? "").localeCompare(lastVerified(a) ?? ""));
+  const mine = places.sort((a, b) => (lastVerified(b) ?? "").localeCompare(lastVerified(a) ?? ""));
   const days = new Set(all.flatMap((check) => Object.values(check.dates))).size;
   const metrics = [
     { value: total, one: "answer given", many: "answers given" },
@@ -39,6 +46,7 @@ export default function Page() {
         <Link href="/settings" className="icon-button" aria-label="Settings"><Icon name="gear" size={28} /></Link>
       </div>
       <Person />
+      <Sharing />
       <h2>Your impact</h2>
       <dl className="metrics">
         {metrics.map(({ value, one, many }) => <div key={many}><dt>{value === 1 ? one : many}</dt><dd>{value}</dd></div>)}
@@ -64,6 +72,52 @@ export default function Page() {
       )}
       {mine.length > 5 && <p>And {mine.length - 5} more.</p>}
     </div>
+  );
+}
+
+/** Signing in, and sharing what is only on this device. */
+function Sharing() {
+  const account = useAccount();
+  const { checks, added } = useDevice();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const waiting = waitingToShare({ checks, added });
+  const count = `${waiting.length} ${waiting.length === 1 ? "place" : "places"}`;
+  const share = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage("Sharing…");
+    let done = 0;
+    let problem = "";
+    for (const id of waiting) {
+      try {
+        await sharePlace(id, checks[id] ?? { answers: {}, dates: {} }, added.find((p) => p.id === id));
+        done++;
+      } catch (error) {
+        problem = SHARE_PROBLEMS[reasonOf(error)];
+        if (["sign_in", "blocked", "too_many", "failed"].includes(reasonOf(error))) break;
+      }
+    }
+    setBusy(false);
+    setMessage([done && `Thank you! ${done} ${done === 1 ? "place is" : "places are"} now shared.`, problem && `Not everything could be shared. ${problem}`].filter(Boolean).join(" "));
+  };
+  if (account.status === "loading") return null;
+  return (
+    <>
+      {account.status === "out" && (
+        <div className="panel">
+          <p>{waiting.length ? `What you added about ${count} is only on this device. Sign in to share it with everyone.` : "Sign in to share your answers with everyone."}</p>
+          <div className="button-row"><Link href="/sign-in" className="button">Sign in or join</Link></div>
+        </div>
+      )}
+      {account.status === "in" && waiting.length > 0 && (
+        <div className="panel">
+          <p>What you added about {count} is only on this device. Share it so everyone can use it? Your name isn’t shown, and photos stay here.</p>
+          <div className="button-row"><button type="button" className="button" aria-disabled={busy} onClick={share}>Share {count}</button></div>
+        </div>
+      )}
+      <p role="status">{message}</p>
+    </>
   );
 }
 

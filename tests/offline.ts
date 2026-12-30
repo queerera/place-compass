@@ -13,7 +13,7 @@ const EMPTY = { notes: null, checks: { answers: {}, dates: {}, capacity: null } 
 
 export const DATABASE = "https://oznmqvhbyoneewfhnfnu.supabase.co/rest/v1/rpc/";
 const ANSWERS: Record<string, (given: Record<string, never>) => object[]> = {
-  community_places_in_view: () => [],
+  shared_places: () => [],
   get_place: ({ place_id }) => PLACES.filter((p) => p.id === place_id).map((p) => ({ ...p, ...EMPTY })),
   map_places_in_view: ({ west, south, east, north }) => PLACES.filter((p) => p.lon >= west && p.lon <= east && p.lat >= south && p.lat <= north).slice(0, 1000),
   search_places: ({ query, page, near_lon, near_lat }) => {

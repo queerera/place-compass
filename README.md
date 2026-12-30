@@ -2,7 +2,7 @@
 
 Know before you go. Place Compass is a community map of how accessible places are, starting in New England. It is a Queer Era project.
 
-This is an early test version. It covers the places that public maps list in New England. They are real, but nobody has checked them yet, so every answer starts empty. There are no accounts. Places, answers, photos and profiles stay on the device where they were added.
+This is an early test version. It covers the places that public maps list in New England. They are real, but nobody has checked them yet, so every answer starts empty. Anyone can look places up. People who sign in with an emailed code share their answers and the places they add. Photos, profiles, needs and saved places stay on the device.
 
 ## Run it
 
@@ -19,6 +19,7 @@ npm run dev
 npm run typecheck
 npm run build
 PLAYWRIGHT_CHANNEL=chrome npm test
+supabase/tests/run.sh   # the database rules, needs Docker
 ```
 
 The tests run the main tasks on a phone and a computer screen, and check every page against the WCAG 2.2 AA rules that can be tested automatically. They use the files in `tests/fixtures` instead of the database, so they need no network. That does not replace testing with disabled people.
@@ -32,8 +33,12 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 - `src/lib/pages.tsx`: the policies and the About page. The policies are drafts that Queer Era must review before launch.
 - `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
 - `src/lib/places.ts`: searches places and chooses pin pictures.
-- `src/lib/listed.ts`: the only file that talks to the Place Compass database. It loads the public-map places in view, searches all of New England, and gets single places. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so a new list can’t lose it. The database itself is described on the `database` branch.
+- `src/lib/listed.ts`: the only file that reads from the Place Compass database. It loads the public-map places in view, searches all of New England, and gets single places. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so a new list can’t lose it. The database itself is in `supabase`.
 - `src/lib/store.ts`: saved places, needs, answers, added places, display name and settings, kept on the device.
+- `src/lib/account.ts`: signing in with an emailed code, through Supabase, and calling the database as that person.
+- `src/lib/share.ts`: shares answers and added places. Everything is kept on the device first, so nothing is lost if sharing fails. Who gave an answer is never public.
+- `src/components/ReportPlace.tsx`: “Report closed or wrong”. Reports wait in the `reports` table for Queer Era.
+- `supabase`: the database. The newest answer to a question is the one shown. To block someone and undo what they shared, run `select private.undo_member('their id')`.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre. `mapFile.ts` reads the background map from our own storage, so no other map company learns where people look.
 - `scripts/build_burlington.py`: rebuilds `burlington.json` from Overture Maps.
 - `scripts/build_new_england_map.py`: rebuilds the background map of New England.

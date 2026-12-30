@@ -5,8 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { PlaceList } from "@/components/PlaceList";
-import { countAnswers, currentId, LISTED_ID, searchPlaces } from "@/lib/places";
+import { countAnswers, currentId, OWN_ID, searchPlaces } from "@/lib/places";
 import { lastSpot, metersFrom, useNearby, useSearch } from "@/lib/listed";
+import { useAccount } from "@/lib/account";
 import { useKnown, usePlace, useReady, withPlaces } from "@/lib/store";
 import { PlaceForm } from "./PlaceForm";
 
@@ -14,9 +15,12 @@ export function AddFlow() {
   const ready = useReady();
   const params = useSearchParams();
   const wanted = currentId(params.get("place") ?? "");
-  const { places, place, status: listed } = usePlace(wanted);
+  const { places, place, status, shared } = usePlace(wanted);
+  const account = useAccount();
   if (!ready) return null;
-  if (!place && listed === "loading" && LISTED_ID.test(wanted)) return <div className="page"><h1>Loading…</h1></div>;
+  // The form starts from the shared answers, so it waits for them.
+  const waiting = wanted && !OWN_ID.test(wanted) && (shared === "loading" || (!place && status === "loading"));
+  if (account.status === "loading" || waiting) return <div className="page"><h1>Loading…</h1></div>;
   if (place || params.has("new")) return <PlaceForm key={place?.id ?? "new"} place={place} places={places} />;
   return <ChoosePlace />;
 }
@@ -30,7 +34,7 @@ function ChoosePlace() {
   const searching = found.query !== "" || query.trim().length >= 2;
   const mine = searching ? searchPlaces(places, query) : places.filter((p) => metersFrom(spot, p) < 2000);
   const list = withPlaces(mine, searching ? found.places : [...near.places].sort((a, b) => metersFrom(spot, a) - metersFrom(spot, b)));
-  const total = searching ? Math.max(list.length, found.total + mine.filter((p) => p.own).length) : list.length;
+  const total = searching ? Math.max(list.length, found.total + mine.filter((p) => OWN_ID.test(p.id)).length) : list.length;
   const status = searching ? found.status : near.status;
   return (
     <div className="page">

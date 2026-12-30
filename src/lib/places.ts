@@ -39,7 +39,7 @@ export interface Place extends Check {
   state?: string;
   lon: number;
   lat: number;
-  /** Set only for places added on this device. */
+  /** Set for places that someone added with the form, here or on another device. */
   own?: OwnPlace;
   /** Set for places listed straight from public maps, which nobody here has reviewed. */
   listed?: boolean;
@@ -47,6 +47,10 @@ export interface Place extends Check {
 
 /** Places added on this device. Real places never have ids like this. */
 export const OWN_ID = /^my-[0-9a-f]{8}$/;
+
+/** The same places once they are shared. The database gives no other place an id like this. */
+export const SHARED_ID = /^pc-[0-9a-f]{8}$/;
+export const sharedIdOf = (id: string) => id.replace(/^my-/, "pc-");
 
 /** Places from public maps: a numbered OpenStreetMap object or an Overture Maps record. */
 export const LISTED_ID = /^(osm-[nwr]\d+|ov-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
@@ -82,7 +86,7 @@ export const categoriesOf = (place: Place) => place.own?.categories ?? [place.ty
 
 /** The address to show and to look up in a directions app. */
 export const fullAddress = (place: Place) =>
-  place.own ? place.address
+  place.own || SHARED_ID.test(place.id) ? place.address
   : place.address ? `${place.address}, ${place.state ?? "VT"}` : "No street address listed";
 
 export const isAnswered = (value: AnswerValue | undefined) => value !== undefined && value !== "not_set" && value !== "unsure";

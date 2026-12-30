@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-next": "^6.0.0",
+    "@supabase/auth-js": "^2.121.0",
     "maplibre-gl": "^6.23.1",
     "next": "^16.5.3",
     "pmtiles": "^4.5.0",

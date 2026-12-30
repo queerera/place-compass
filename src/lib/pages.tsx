@@ -13,7 +13,7 @@ export const PAGES: InfoPage[] = [
     body: (
       <>
         <p>Know before you go. Place Compass helps you find out if a place works for you: whether you can get in, get around, use a restroom and feel comfortable there.</p>
-        <p>It is a {site} project, starting with popular places in Burlington, Vermont, and then the rest of New England.</p>
+        <p>It is a {site} project, starting with New England.</p>
         <h2>How it works</h2>
         <ul>
           <li>People who have been to a place answer up to 56 questions about it. They come from the Queer Era accessibility rubric.</li>
@@ -21,7 +21,7 @@ export const PAGES: InfoPage[] = [
           <li>If nobody has answered a question, we say so. We never guess.</li>
         </ul>
         <h2>This is a test version</h2>
-        <p>There are no accounts yet, and what you add stays on your device. Shared answers, sign-in, and local leaders come later.</p>
+        <p>You can sign in and share answers and places. Photos stay on your device for now, and local leaders come later.</p>
         <h2>Open source</h2>
         <p>The code is public on <a href="https://github.com/queerera/place-compass">GitHub</a>.</p>
         <h2>Contact</h2>
@@ -50,6 +50,8 @@ export const PAGES: InfoPage[] = [
     body: (
       <>
         <p>By using Place Compass, you agree to these terms.</p>
+        <h2>Accounts</h2>
+        <p>You can look up places without an account. To share what you know, you need one, and you must be 13 or older. Use your own email address, and don’t let other people use your account.</p>
         <h2>What the app is for</h2>
         <p>Place Compass shares what people know about how accessible places are. Places change, and people make mistakes. Check with the place before a trip that depends on an answer.</p>
         <p>Answers are not legal findings. They don’t say whether a place follows the Americans with Disabilities Act or any other law. Don’t rely on this app in an emergency. Call 911.</p>
@@ -58,8 +60,10 @@ export const PAGES: InfoPage[] = [
           <li>Add only what you believe is true.</li>
           <li>Add only photos and words you have the right to share.</li>
           <li>Follow the community guidelines and the submission policy.</li>
-          <li>You keep the rights to what you add. In this test version it stays on your device. Before sharing starts, we will ask you to agree to how it can be used.</li>
+          <li>You keep the rights to what you add. When you share it, you let Queer Era store, show, edit and remove it in Place Compass and in Queer Era’s other place listings, for free and for as long as it is useful.</li>
         </ul>
+        <h2>When we step in</h2>
+        <p>We may correct or remove what breaks these rules, and block accounts that keep breaking them. You can delete your account in Settings at any time.</p>
         <h2>What we promise</h2>
         <p>This is a free test version, offered as it is. It may change, stop working or lose what you saved. As far as the law allows, we are not responsible for losses from using it.</p>
         <h2>Changes</h2>
@@ -73,28 +77,40 @@ export const PAGES: InfoPage[] = [
     slug: "privacy", title: "Privacy policy", group: "policy", draft: true,
     body: (
       <>
-        <p>In this test version, the places, answers and photos you add stay on your device. We don’t receive them. What you search for, and roughly where you look on the map, goes to our database so it can send back places.</p>
+        <p>You can look up places without telling us who you are. If you sign in, we keep your email address and what you share. What you search for, and roughly where you look on the map, goes to our database so it can send back places.</p>
         <h2>What stays on your device</h2>
         <ul>
           <li>Your display name and profile photo</li>
           <li>Your needs and saved places</li>
-          <li>Places, answers and photos you add</li>
+          <li>Photos you add</li>
+          <li>Places and answers you add, until you sign in and share them</li>
           <li>Your settings</li>
         </ul>
         <p>You can download or clear all of it in Settings. Clearing your browser’s data removes it too.</p>
+        <h2>If you make an account</h2>
+        <p>Accounts are for people 13 and older. We keep:</p>
+        <ul>
+          <li>Your email address, to send you sign-in codes</li>
+          <li>When you joined and last signed in, and which terms you agreed to</li>
+          <li>The answers and places you share, with the date you checked and when you sent them</li>
+          <li>Reports you send about a place</li>
+        </ul>
+        <p>Everyone can see the answers, notes and places you share, with the date they were checked. We never show who shared them, because that could show where someone was. Queer Era’s team can see it, to fix mistakes and stop misuse. We don’t sell any of it.</p>
+        <p>You can delete your account in Settings. That erases your email address from our accounts. What you shared stays on the map, with nothing linking it to you. To have it removed too, write to us before you delete your account.</p>
+        <p>If you believe a child under 13 has made an account, write to us and we will delete it.</p>
         <h2>Searches and the map</h2>
         <p>The app asks our own database for the places in the part of the map you are looking at, in squares about a kilometer wide. A search sends the words you type and the middle of your map, rounded to about a kilometer. The background map also comes from our storage. We don’t save your searches or connect them to you.</p>
-        <p>Supabase runs our database and storage. Like any host, it receives technical details with each request, such as your IP address, and keeps them in its logs for a short time. Your needs and saved places are never sent.</p>
+        <p>Supabase runs our database, storage and sign-in, and an email service delivers the codes. Like any host, it receives technical details with each request, such as your IP address, and keeps them in its logs for a short time. Your needs and saved places are never sent.</p>
         <h2>Location</h2>
         <p>We ask for your location only when you tap “Use my location”. It sets the pin for the place you are adding, and your live location isn’t saved or sent to us.</p>
         <h2>Photos</h2>
         <p>Photos are saved as new, smaller copies. That removes hidden details such as where and when they were taken.</p>
         <h2>What our hosting company sees</h2>
-        <p>Vercel hosts this app. Like any web host, it receives technical details when you open a page, such as your IP address, your browser and which page you opened. The app has no ads and no tracking tools, and it sets no cookies of its own.</p>
+        <p>Vercel hosts this app. Like any web host, it receives technical details when you open a page, such as your IP address, your browser and which page you opened. The app has no ads and no tracking tools, and it sets no cookies of its own. If you sign in, your browser’s storage keeps you signed in.</p>
         <h2>Links to other apps</h2>
         <p>Directions, websites and social media open in other apps or sites, which have their own policies. A directions link tells the map app which place you chose.</p>
         <h2>Changes</h2>
-        <p>Accounts and shared answers will change what we collect. We will update this policy before they start.</p>
+        <p>If this policy changes, we will update this page and its date.</p>
         <h2>Contact</h2>
         <p>Questions? Write to {mail}.</p>
       </>
@@ -113,7 +129,7 @@ export const PAGES: InfoPage[] = [
         <h2>Don’t game it</h2>
         <p>Don’t invent answers for badges, praise your own business or run down a competitor. If you own or work for a place, say so on the form.</p>
         <h2>Report a problem</h2>
-        <p>Tell us at {mail}. We may correct or remove anything that breaks these guidelines.</p>
+        <p>Use “Report closed or wrong” on a place’s page, or tell us at {mail}. We may correct or remove anything that breaks these guidelines.</p>
       </>
     ),
   },

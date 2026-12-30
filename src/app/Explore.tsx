@@ -6,7 +6,7 @@ import { PlaceMap, type View } from "@/components/PlaceMap";
 import { PlaceList } from "@/components/PlaceList";
 import { lastSpot, metersFrom, useNearby, usePlacesIn, useSearch } from "@/lib/listed";
 import { useAllPhotos } from "@/lib/photos";
-import { hasAnswers, sameSpot, searchPlaces, type Place } from "@/lib/places";
+import { hasAnswers, OWN_ID, sameSpot, searchPlaces, type Place } from "@/lib/places";
 import { ANSWER_LABELS, CARD_QUESTIONS, type QuestionKey } from "@/lib/questions";
 import { isEnriched, useKnown, withPlaces } from "@/lib/store";
 import { FilterSheet } from "./FilterSheet";
@@ -53,7 +53,7 @@ export function Explore() {
     return [...away.keys()].sort((a, b) => away.get(a)! - away.get(b)!);
   }, [places, typed, wantedKey, found.places, inView.places, nearby.places, looking]);
   // The database's count has every public-map place, but not the ones added on this device.
-  const total = typed && !wantedKey ? Math.max(shown.length, found.total + shown.filter((p) => p.own).length) : shown.length;
+  const total = typed && !wantedKey ? Math.max(shown.length, found.total + shown.filter((p) => OWN_ID.test(p.id)).length) : shown.length;
   // Places people have added something to stand out. The rest are small pins, left out of the group counts.
   const [standing, quiet] = useMemo(() => {
     const withPhotos = new Set(photos?.map((photo) => photo.placeId));

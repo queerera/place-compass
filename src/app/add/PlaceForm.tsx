@@ -9,11 +9,14 @@ import { PhotoView } from "@/components/PhotoView";
 import { Tip } from "@/components/Tip";
 import { isDay, showDay, today } from "@/lib/dates";
 import { MAX_PHOTOS, preparePhoto, savePhotos, usePhotos, type Photo } from "@/lib/photos";
-import { countAnswers, searchPlaces, type Check, type OwnPlace, type Place } from "@/lib/places";
+import { countAnswers, OWN_ID, searchPlaces, type Check, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, CATEGORIES, DAYS, REQUIRED_SECTIONS, RUBRIC, RUBRIC_KEYS, SOCIALS, type Day, type DayHours } from "@/lib/rubric";
-import { lastSpot, useSearch } from "@/lib/listed";
-import { savePlace, webLink, withPlaces } from "@/lib/store";
+import { findShared, lastSpot, useSearch } from "@/lib/listed";
+import { reasonOf, useAccount } from "@/lib/account";
+import { webLink } from "@/lib/parse";
+import { sharePlace, SHARE_PROBLEMS } from "@/lib/share";
+import { savePlace, withPlaces } from "@/lib/store";
 
 type Draft = Omit<OwnPlace, "id" | "lon" | "lat"> & { spot?: Spot };
 interface Problem { id: string; text: string }
@@ -23,7 +26,9 @@ const BLANK: Draft = { name: "", description: "", address: "", categories: [], s
 
 /** The Queer Era submission form, for a new place or for a place that is already here. */
 export function PlaceForm({ place, places }: { place?: Place; places: Place[] }) {
-  const describes = !place || Boolean(place.own); // The map's own places keep their names and addresses.
+  const account = useAccount();
+  // Only the person who added a place describes it. Places from public maps keep their names and addresses.
+  const describes = !place || OWN_ID.test(place.id) || (Boolean(place.own) && account.activity.added.includes(place.id));
   const [draft, setDraft] = useState<Draft>(() => (place?.own ? { ...place.own, spot: [place.own.lon, place.own.lat] } : BLANK));
   const isNamed = !place && draft.name.trim().length > 3;
   const [spot] = useState(lastSpot);
@@ -40,6 +45,8 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
   const [problems, setProblems] = useState<Problem[]>([]);
   const [failed, setFailed] = useState("");
   const [savedId, setSavedId] = useState<string>();
+  const [outcome, setOutcome] = useState<{ shared?: boolean; problem?: string; staysShared?: boolean }>({});
+  const [saving, setSaving] = useState(false);
   const dirty = useRef(false);
   const summary = useRef<HTMLDivElement>(null);
   const thanks = useRef<HTMLHeadingElement>(null);
@@ -123,6 +130,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const found = findProblems();
     setFailed("");
     setProblems(found);
@@ -140,26 +148,44 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
       return;
     }
     const { spot, ...about } = draft;
-    savePlace(id, check, describes && spot ? {
+    const own = describes && spot ? {
       ...about, id, lon: spot[0], lat: spot[1], name: about.name.trim(), description: about.description.trim(), address: about.address.trim(),
       website: webLink(about.website), phone: about.phone?.trim() || undefined, alignment: fromPlace ? about.alignment : undefined,
       social: Object.fromEntries(SOCIALS.map(({ key, ...more }) => {
         const given = about.social[key]?.trim();
         return [key, "base" in more ? given?.replace(/^@/, "") : webLink(given)];
       }).filter(([, value]) => value)),
-    } : undefined);
+    } : undefined;
+    // Kept here first, so nothing is lost if sharing fails.
+    savePlace(id, check, own);
     dirty.current = false;
-    setSavedId(id);
+    if (account.status !== "in") return setSavedId(id);
+    setSaving(true);
+    const cleared = [...RUBRIC_KEYS.filter((key) => had(key) !== undefined && has(key) === undefined), ...(place?.notes && !check.notes ? ["notes"] : [])];
+    try {
+      const sharedId = await sharePlace(id, check, own, cleared);
+      const now = findShared(sharedId);
+      setOutcome({ shared: true, staysShared: cleared.some((key) => (key === "notes" ? now?.notes : key === CAPACITY ? now?.capacity : now?.answers[key]) !== undefined) });
+      setSavedId(sharedId);
+    } catch (error) {
+      setOutcome({ problem: SHARE_PROBLEMS[reasonOf(error)] });
+      setSavedId(id);
+    }
   };
 
-  const name = place && !place.own ? place.name : draft.name;
+  const name = place && !describes ? place.name : draft.name;
   if (savedId) {
     return (
       <div className="page">
         <h1 ref={thanks} tabIndex={-1}>Thank you</h1>
-        <p>{name} is saved on this device. It isn’t shared yet, because this is a test version.</p>
+        {outcome.shared ? <p>What you added about {name} is now shared with everyone. Your name isn’t shown with it.</p>
+          : outcome.problem ? <p>{name} is saved on this device, but it isn’t shared yet. {outcome.problem} You can share it later from your profile.</p>
+          : <p>{name} is saved on this device. Sign in to share it with everyone.</p>}
+        {outcome.staysShared && <p>An answer you cleared still shows, because someone else gave it too.</p>}
+        {outcome.shared && photos.length > 0 && <p>Photos can’t be shared yet. Yours stay on this device.</p>}
         <div className="button-row">
-          <Link href={`/places/${savedId}`} className="button">See {name}</Link>
+          {!outcome.shared && !outcome.problem && <Link href="/sign-in" className="button">Sign in to share</Link>}
+          <Link href={`/places/${savedId}`} className={`button${outcome.shared || outcome.problem ? "" : " secondary"}`}>See {name}</Link>
           <Link href="/add" className="button secondary">Add or update another</Link>
         </div>
       </div>
@@ -179,6 +205,13 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
       <Link href={place ? `/places/${place.id}` : "/add"} className="back"><Icon name="back" size={22} />{place ? place.name : "All places"}</Link>
       <h1>{place ? `Update ${place.name}` : "Add a new place"}</h1>
       <p>Answer what you know and skip the rest. {!place && "Anything marked required must be filled in."}</p>
+
+      {account.status === "out" && (
+        <div className="panel">
+          <p>You’re not signed in, so what you save stays on this device. Sign in to share it with everyone.</p>
+          <Link href={`/sign-in?next=${place && !OWN_ID.test(place.id) ? `/add?place=${place.id}` : "/add?new=1"}`}>Sign in to share</Link>
+        </div>
+      )}
 
       {(problems.length > 0 || failed) && (
         <div ref={summary} tabIndex={-1} className="problems" role="group" aria-labelledby="problems-title">
@@ -263,8 +296,8 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
               </div>
             ))}
           </details>
-          <label className="tick"><input type="checkbox" checked={fromPlace} onChange={(e) => setFromPlace(e.target.checked)} />I own, run or work for this place</label>
-          {fromPlace && (
+          {account.status !== "in" && <label className="tick"><input type="checkbox" checked={fromPlace} onChange={(e) => setFromPlace(e.target.checked)} />I own, run or work for this place</label>}
+          {account.status !== "in" && fromPlace && (
             <div className="field">
               <label htmlFor="alignment">Queer alignment</label>
               <p id="alignment-hint" className="quiet">{ALIGNMENTS.find((a) => a.value === draft.alignment)?.help ?? "Optional. Only people from the place can set this."}</p>
@@ -350,8 +383,8 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
           {error("certified")}
         </>
       )}
-      <button type="submit" className="button">{place ? "Save changes" : "Save place"}</button>
-      <p className="quiet">Saved on this device only for now. Read the <Link href="/submissions" target="_blank">submission policy</Link>.</p>
+      <button type="submit" className="button" aria-disabled={saving}>{saving ? "Sharing…" : account.status === "in" ? (place ? "Share changes" : "Share place") : place ? "Save changes" : "Save place"}</button>
+      <p className="quiet">{account.status === "in" ? "Everyone can see what you share. Your name isn’t shown with it." : "Saved on this device only."} Read the <Link href="/submissions" target="_blank">submission policy</Link>.</p>
     </form>
   );
 }
@@ -433,7 +466,7 @@ function PhotoPicker({ photos, onChange, field, error }: {
   return (
     <section className="field" aria-labelledby="photos-title">
       <h2 id="photos-title">Photos</h2>
-      <p id="photos-hint">Up to {MAX_PHOTOS}. Entrances, ramps, doorways and restrooms help most. Please leave out people’s faces.</p>
+      <p id="photos-hint">Up to {MAX_PHOTOS}. Entrances, ramps, doorways and restrooms help most. Please leave out people’s faces. For now, photos stay on this device.</p>
       {photos.length > 0 && (
         <ul className="plain photo-list">
           {photos.map((photo, i) => (

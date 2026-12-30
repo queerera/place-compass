@@ -1,16 +1,17 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { isDay } from "./dates";
 import { findListed, useListedPlace, useShared } from "./listed";
-import { clearPhotos } from "./photos";
-import { currentId, hasAnswers, LISTED_ID, OLD_IDS, OWN_ID, placeFromOwn, type Check, type ListedPlace, type OwnPlace, type Place, type PlaceIcon } from "./places";
-import { ANSWERS, QUESTIONS, type Answer, type QuestionKey } from "./questions";
-import { ALIGNMENTS, CAPACITY, CATEGORIES, DAYS, RUBRIC_KEYS, SOCIALS, type DayHours, type Hours } from "./rubric";
+import { clearPhotos, movePhotos } from "./photos";
+import { currentId, hasAnswers, LISTED_ID, OLD_IDS, placeFromOwn, SHARED_ID, type Check, type ListedPlace, type OwnPlace, type Place, type PlaceIcon } from "./places";
+import { parseCheck, parseOwn, record, text } from "./parse";
+import { QUESTIONS, type QuestionKey } from "./questions";
+import { CAPACITY, RUBRIC_KEYS } from "./rubric";
 
 /**
  * Everything here stays on this device. "My needs" and saved places can hint at
- * someone's disability or identity, so they are not sent anywhere.
+ * someone's disability or identity, so they are not sent anywhere. Answers and
+ * added places leave only through share.ts, for someone who is signed in.
  */
 export interface DeviceState {
   saved: string[];
@@ -49,73 +50,13 @@ let cachedRaw: string | null = null;
 let cached: DeviceState = EMPTY;
 
 const isQuestion = (key: unknown): key is QuestionKey => QUESTIONS.some((q) => q.key === key);
-const isAnswer = (value: unknown): value is Answer => ANSWERS.some((a) => a === value);
-const isKey = (key: string) => RUBRIC_KEYS.includes(key);
-const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
-
-/** Only ordinary web links, so a saved link can never run code. */
-export function webLink(value: unknown): string | undefined {
-  const link = text(value);
-  if (!link) return undefined;
-  try {
-    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(link) ? link : `https://${link}`);
-    return ["http:", "https:"].includes(url.protocol) && url.hostname.includes(".") ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function parseCheck(value: unknown): Check {
-  const data = record(value);
-  const capacity = data.capacity;
-  return {
-    answers: Object.fromEntries(Object.entries(record(data.answers)).filter(([key, a]) => isKey(key) && key !== CAPACITY && isAnswer(a))) as Check["answers"],
-    dates: Object.fromEntries(Object.entries(record(data.dates)).filter(([key, day]) => isKey(key) && isDay(day))) as Check["dates"],
-    capacity: typeof capacity === "number" && Number.isInteger(capacity) && capacity > 0 ? capacity : undefined,
-    notes: text(data.notes),
-  };
-}
-
-function parseHours(value: unknown): Hours {
-  const days = record(value);
-  const time = (t: unknown) => (typeof t === "string" && /^\d{2}:\d{2}$/.test(t) ? t : "");
-  return Object.fromEntries(
-    DAYS.filter((day) => days[day]).map((day) => {
-      const given = record(days[day]);
-      const hours: DayHours = { start: time(given.start), end: time(given.end) };
-      if (time(given.start2) && time(given.end2)) Object.assign(hours, { start2: given.start2, end2: given.end2 });
-      return [day, hours];
-    }),
-  );
-}
-
-function parseOwn(value: unknown): OwnPlace | undefined {
-  const data = record(value);
-  const { id, lon, lat } = data;
-  const name = text(data.name);
-  if (typeof id !== "string" || !OWN_ID.test(id) || !name || typeof lon !== "number" || typeof lat !== "number") return undefined;
-  const social = record(data.social);
-  return {
-    id, name, lon, lat,
-    description: text(data.description) ?? "",
-    address: text(data.address) ?? "",
-    categories: Array.isArray(data.categories) ? data.categories.filter((c) => CATEGORIES.includes(c)) : [],
-    alignment: ALIGNMENTS.some((a) => a.value === data.alignment) ? (data.alignment as string) : undefined,
-    website: webLink(data.website),
-    phone: text(data.phone),
-    social: Object.fromEntries(SOCIALS.map(({ key }) => [key, text(social[key])]).filter(([, v]) => v)),
-    hours: parseHours(data.hours),
-    alwaysOpen: data.alwaysOpen === true,
-  };
-}
-
+/** A place other people can see too: from public maps, or added by a member. */
+const onMap = (id: string) => LISTED_ID.test(id) || SHARED_ID.test(id);
 const ICONS: readonly PlaceIcon[] = ["cafe", "food", "shop", "arts", "library", "park", "clinic", "community", "transit"];
 
 function parseListed(value: unknown): ListedPlace | undefined {
   const { id, name, type, icon, address, state, lon, lat } = record(value);
-  if (typeof id !== "string" || !LISTED_ID.test(id) || !text(name) || typeof lon !== "number" || typeof lat !== "number") return undefined;
+  if (typeof id !== "string" || !onMap(id) || !text(name) || typeof lon !== "number" || typeof lat !== "number") return undefined;
   return { id, name: text(name)!, type: text(type) ?? "Place", icon: ICONS.find((i) => i === icon) ?? "community", address: text(address) ?? "", state: typeof state === "string" && /^[A-Z]{2}$/.test(state) ? state : undefined, lon, lat };
 }
 
@@ -198,7 +139,7 @@ const toggle = <T,>(list: T[], item: T) =>
 
 /** Keep a copy of each public-map place that is saved or has answers, and drop the others. */
 function withKept(state: DeviceState): DeviceState {
-  const ids = [...new Set([...state.saved, ...Object.keys(state.checks)])].filter((id) => LISTED_ID.test(id));
+  const ids = [...new Set([...state.saved, ...Object.keys(state.checks)])].filter(onMap);
   const kept = ids.map((id) => {
     const place = findListed(id) ?? state.kept.find((p) => p.id === id);
     if (!place) return undefined;
@@ -234,6 +175,18 @@ export async function removeOwnPlace(id: string) {
   });
 }
 
+/** After sharing: what everyone can see no longer needs a copy here. A place that was only here gets its shared id. */
+export async function settlePlace(id: string, sharedId: string, left?: Check) {
+  if (id !== sharedId) await movePhotos(id, sharedId).catch(() => {});
+  const { [id]: _, ...checks } = read().checks;
+  write(withKept({
+    ...read(),
+    saved: read().saved.map((other) => (other === id ? sharedId : other)),
+    checks: left ? { ...checks, [sharedId]: left } : checks,
+    added: read().added.filter((p) => p.id !== id),
+  }));
+}
+
 export async function clearDevice() {
   write(EMPTY);
   await clearPhotos();
@@ -246,14 +199,27 @@ export const useReady = () => useSyncExternalStore(nothing, () => true, () => fa
 export function useDevice() {
   const state = useSyncExternalStore(subscribe, read, () => EMPTY);
   const places = useMemo(
-    () => [...state.added.map(placeFromOwn), ...state.kept.map((p): Place => ({ ...p, listed: true, answers: {}, dates: {} }))]
+    () => [...state.added.map(placeFromOwn), ...state.kept.map((p): Place => ({ ...p, listed: LISTED_ID.test(p.id), answers: {}, dates: {} }))]
       .map((place) => ({ ...place, ...state.checks[place.id] })),
     [state.added, state.kept, state.checks],
   );
   return { ...state, places };
 }
 
-/** Everything in useDevice, plus the places people have shared something about. This device's own answers win. */
+/** For each question, the answer that was checked last. The first one wins a tie. */
+export function mergeChecks(mine: Check, other: Check): Check {
+  const merged: Check = { answers: { ...other.answers }, dates: { ...other.dates }, capacity: other.capacity, notes: mine.notes ?? other.notes };
+  for (const key of RUBRIC_KEYS) {
+    const [here, there] = [mine, other].map((check) => (key === CAPACITY ? check.capacity : check.answers[key]));
+    if (here === undefined || (there !== undefined && (other.dates[key] ?? "") > (mine.dates[key] ?? ""))) continue;
+    if (key === CAPACITY) merged.capacity = mine.capacity;
+    else merged.answers[key] = mine.answers[key];
+    merged.dates[key] = mine.dates[key];
+  }
+  return merged;
+}
+
+/** Everything in useDevice, plus the places people have shared something about. */
 export function useKnown() {
   const device = useDevice();
   const shared = useShared();
@@ -263,10 +229,7 @@ export function useKnown() {
       const other = others.get(place.id);
       if (!other) return place;
       others.delete(place.id);
-      return {
-        ...place, answers: { ...other.answers, ...place.answers }, dates: { ...other.dates, ...place.dates },
-        capacity: place.capacity ?? other.capacity, notes: place.notes ?? other.notes,
-      };
+      return { ...place, ...mergeChecks(place, other), own: place.own ?? other.own };
     });
     return [...here, ...others.values()];
   }, [device.places, shared.places]);
@@ -285,7 +248,8 @@ export function usePlace(id: string) {
   const known = useKnown();
   const here = known.places.find((p) => p.id === id);
   const listed = useListedPlace(here ? undefined : id);
-  return { ...known, place: here ?? listed.place, status: here ? ("ready" as const) : listed.status };
+  const status = here ? "ready" : SHARED_ID.test(id) ? known.shared : listed.status;
+  return { ...known, place: here ?? listed.place, status };
 }
 
 /** Whether people have added something about a place: answers, notes, photos, or the place itself. */

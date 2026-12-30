@@ -10,23 +10,27 @@ import { Icon } from "@/components/Icon";
 import { PhotoView } from "@/components/PhotoView";
 import { Pin } from "@/components/Pin";
 import { SaveButton } from "@/components/SaveButton";
+import { ReportPlace } from "@/components/ReportPlace";
 import { ShareButton } from "@/components/ShareButton";
 import { Tip } from "@/components/Tip";
+import { reasonOf, useAccount } from "@/lib/account";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
 import { usePhotos } from "@/lib/photos";
-import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, LISTED_ID, type OwnPlace, type Place } from "@/lib/places";
+import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, OWN_ID, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, DAYS, RUBRIC, SOCIALS } from "@/lib/rubric";
+import { removeSharedPlace, SHARE_PROBLEMS } from "@/lib/share";
 import { removeOwnPlace, usePlace, useReady } from "@/lib/store";
 
 /** The order follows Queer Era's place page: photos, categories, name, details, then access answers. */
 export function PlaceDetails({ id }: { id: string }) {
   const { place, needs, status: listed } = usePlace(id);
   const ready = useReady();
+  const account = useAccount();
   const name = place?.name;
   useEffect(() => { if (name) document.title = `${name} | Place Compass`; }, [name]);
-  if (!place && LISTED_ID.test(id)) {
+  if (!place && !OWN_ID.test(id)) {
     return (
       <div className="page">
         <h1>{listed === "loading" ? "Loading…" : listed === "failed" ? "This place couldn’t be loaded" : "This place isn’t on the map anymore"}</h1>
@@ -38,12 +42,13 @@ export function PlaceDetails({ id }: { id: string }) {
     return (
       <div className="page">
         <h1>{ready ? "This place isn’t on this device" : "Loading…"}</h1>
-        {ready && <><p>In this test version, added places can only be seen on the device where they were added.</p><Link href="/" className="button">Find a place</Link></>}
+        {ready && <><p>It was added on another device and never shared, or it has been removed or shared since.</p><Link href="/" className="button">Find a place</Link></>}
       </div>
     );
   }
   const unmet = QUESTIONS.filter((q) => needs.includes(q.key) && place.answers[q.key] !== "yes");
   const { own } = place;
+  const onlyHere = OWN_ID.test(id);
   const alignment = ALIGNMENTS.find((a) => a.value === own?.alignment);
 
   return (
@@ -54,7 +59,7 @@ export function PlaceDetails({ id }: { id: string }) {
       <div className="card-head">
         <h1 className="grow">{place.name}</h1>
         <SaveButton id={place.id} name={place.name} />
-        {!own && <ShareButton id={place.id} name={place.name} />}
+        {!onlyHere && <ShareButton id={place.id} name={place.name} />}
       </div>
       <div className="boxes">
         <div className="box">
@@ -84,7 +89,8 @@ export function PlaceDetails({ id }: { id: string }) {
       <Link href={`/add?place=${place.id}`} className="button">{hasAnswers(place) ? "Update answers or photos" : "Add answers or photos"}</Link>
       {place.listed && <Source id={place.id} />}
       <p className="quiet">Answers come from the community. They are not legal ADA findings.</p>
-      {own && <RemovePlace id={place.id} name={place.name} />}
+      {!onlyHere && <ReportPlace id={place.id} name={place.name} />}
+      {(onlyHere || account.activity.added.includes(id)) && <RemovePlace id={place.id} name={place.name} />}
     </div>
   );
 }
@@ -193,13 +199,24 @@ function AnswerItem({ item, place }: { item: { key: string; label: string; help:
 
 function RemovePlace({ id, name }: { id: string; name: string }) {
   const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState("");
   const router = useRouter();
+  const remove = async () => {
+    try {
+      if (!OWN_ID.test(id)) await removeSharedPlace(id);
+      router.push("/");
+      await removeOwnPlace(id);
+    } catch (error) {
+      setProblem(SHARE_PROBLEMS[reasonOf(error)].replace("to share it", "to remove it"));
+    }
+  };
   if (!asking) return <button type="button" className="text-button" onClick={() => setAsking(true)}>Remove this place</button>;
   return (
     <div className="panel" role="group" aria-label="Confirm removing">
       <p>Remove {name}, its answers and its photos? This can’t be undone.</p>
+      <p role="status" className="error">{problem}</p>
       <div className="button-row">
-        <button type="button" className="button" onClick={() => { router.push("/"); removeOwnPlace(id); }}>Remove it</button>
+        <button type="button" className="button" onClick={remove}>Remove it</button>
         <button type="button" className="button secondary" autoFocus onClick={() => setAsking(false)}>Keep it</button>
       </div>
     </div>

@@ -11,7 +11,7 @@ const AROUND = /^[\d,]+ places around here$/;
 const matches = (count: number, text: string) => `${count} ${count === 1 ? "place" : "places"} for “${text}”`;
 const meets = (count: number) => `${count} ${count === 1 ? "place" : "places"} with what you need`;
 
-const PATHS = ["/", "/saved", "/add", "/add?new=1", "/add?place=honey-road", "/community", "/profile", "/settings", "/about", "/data-sources", "/terms", "/privacy", "/guidelines", "/submissions", "/accessibility", "/copyright", "/needs", `/places/${LISTED}`];
+const PATHS = ["/", "/saved", "/add", "/add?new=1", "/add?place=honey-road", "/community", "/profile", "/settings", "/about", "/data-sources", "/terms", "/privacy", "/guidelines", "/submissions", "/accessibility", "/copyright", "/needs", "/sign-in", `/places/${LISTED}`];
 
 for (const path of PATHS) {
   test(`${path} passes the automatic accessibility checks and fits`, async ({ page }) => {

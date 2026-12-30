@@ -62,6 +62,14 @@ export async function savePhotos(placeId: string, photos: Photo[]) {
   await load();
 }
 
+/** A place got a new id, so its photos follow. */
+export async function movePhotos(from: string, to: string) {
+  const photos = await photosOf(from);
+  if (!photos.length) return;
+  await run("readwrite", (store) => { photos.forEach((photo) => store.put({ ...photo, placeId: to })); });
+  await load();
+}
+
 /**
  * Shrink a photo and save it as a fresh JPEG. That also drops hidden details
  * such as where and when it was taken.

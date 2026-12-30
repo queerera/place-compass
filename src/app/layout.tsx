@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <Nav />
         </header>
-        <p className="notice">Test version. No places checked yet.</p>
+        <p className="notice">Test version. Few places are checked so far.</p>
         <main id="main" tabIndex={-1}>{children}</main>
       </body>
     </html>

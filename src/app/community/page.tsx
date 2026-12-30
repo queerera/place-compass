@@ -4,13 +4,15 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Pin } from "@/components/Pin";
 import { TownPicture } from "@/components/TownPicture";
-import { hasAnswers, isAnswered, openQuestions, TOWN } from "@/lib/places";
+import { isAnswered, openQuestions, TOWN } from "@/lib/places";
 import { QUESTIONS } from "@/lib/questions";
-import { useDevice } from "@/lib/store";
+import { useEveryPlace } from "@/lib/store";
+
+/** Places to check in a month. */
+const GOAL = 25;
 
 export default function Page() {
-  // Public-map places join the town’s count once someone answers a question about them.
-  const places = useDevice().places.filter((p) => !p.listed || hasAnswers(p));
+  const { places, listed } = useEveryPlace();
   const checked = places.filter((p) => isAnswered(p.answers.step_free_entrance)).length;
   const restrooms = places.filter((p) => isAnswered(p.answers.accessible_restroom)).length;
   const help = places.filter((p) => openQuestions(p).length > 0);
@@ -19,9 +21,9 @@ export default function Page() {
       <title>Community | Place Compass</title>
       <h1>{TOWN}</h1>
       <section className="town" aria-label="Town progress">
-        <TownPicture share={checked / places.length} />
+        <TownPicture share={Math.min(1, checked / GOAL)} />
         <div>
-          <strong className="big">{checked} of {places.length} places checked</strong>
+          <strong className="big">{checked} {checked === 1 ? "place" : "places"} checked</strong>
           <p>More windows light up as places get checked.</p>
         </div>
       </section>
@@ -30,12 +32,12 @@ export default function Page() {
         <img src="/badges/restroom-scout.svg" alt="" width={76} height={76} />
         <div className="grow">
           <h2>This month’s goal: accessible restrooms</h2>
-          <progress max={places.length} value={restrooms} aria-label="Places with an accessible restroom answer" />
-          <p>{restrooms} of {places.length} answered</p>
+          <progress max={GOAL} value={Math.min(restrooms, GOAL)} aria-label="Places with an accessible restroom answer" />
+          <p>{restrooms} of {GOAL} answered</p>
         </div>
       </section>
       <h2>You can help nearby</h2>
-      {help.length === 0 ? <p>Every place has its answers. Thank you!</p> : (
+      {help.length === 0 ? <p>{listed === "failed" ? "The places couldn’t be loaded. Please try again later." : "Loading places…"}</p> : (
         <ul className="plain cards">
           {help.slice(0, 5).map((p) => (
             <li key={p.id} className="card">
@@ -49,7 +51,7 @@ export default function Page() {
           ))}
         </ul>
       )}
-      {help.length > 5 && <Link href="/add" className="button secondary">See all {help.length} places</Link>}
+      {help.length > 5 && <Link href="/add" className="button secondary">See all {help.length.toLocaleString("en-US")} places</Link>}
     </div>
   );
 }

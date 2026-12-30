@@ -355,20 +355,21 @@ def main():
         # The names in burlington.json were edited, so drop notes in parentheses before comparing.
         for name in [re.sub(r"\(.*?\)", "", place["name"]), *ALIASES.get(place["id"], [])]:
             known.add({**place, "key": key(name)})
+    starters = [{**p, "id": f'ov-{p["overtureId"]}', "town": "Burlington", "state": "VT"} for p in chosen]
     # OpenStreetMap shapes can be exported twice, as a line and as an area. The area comes last.
     skip = {f'ov-{p["overtureId"]}' for p in chosen}
     places = [p for p in [*{p["id"]: p for p in from_openstreetmap()}.values(), *from_overture()] if p["id"] not in skip]
 
     if len(sys.argv) > 2:
         kept = combine(list(Divisions().fill(places)), known)
-        kept += [{**p, "id": f'ov-{p["overtureId"]}', "town": "Burlington", "state": "VT"} for p in chosen]
+        kept += starters
         with open(sys.argv[2], "w", newline="", encoding="utf-8") as file:
             out = csv.DictWriter(file, ["id", "name", "type", "icon", "address", "town", "state", "lon", "lat", "source"], extrasaction="ignore")
             out.writeheader()
             out.writerows({**p, "source": "OpenStreetMap" if p["id"].startswith("osm-") else "Overture Maps"} for p in kept)
         return
 
-    kept = combine([p for p in places if inside(p["lon"], p["lat"])], known)
+    kept = starters + combine([p for p in places if inside(p["lon"], p["lat"])], known)
     rows = [[p["id"], p["name"], p["type"], p["icon"], ", ".join(filter(None, [p["address"], p["town"]])) if p["address"] else "", p["lon"], p["lat"]] for p in kept]
     text = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n[")
     (ROOT / "public/data").mkdir(exist_ok=True)

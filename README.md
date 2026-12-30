@@ -2,7 +2,7 @@
 
 Know before you go. Place Compass is a community map of how accessible places are, starting in New England. It is a Queer Era project.
 
-This is an early test version. It covers 33 popular places in Burlington, Vermont, plus the places that public maps list nearby. They are real, but nobody has checked them yet, so every answer starts empty. There are no accounts. Places, answers, photos and profiles stay on the device where they were added.
+This is an early test version. It covers the places that public maps list around Burlington, Vermont. They are real, but nobody has checked them yet, so every answer starts empty. There are no accounts. Places, answers, photos and profiles stay on the device where they were added.
 
 ## Run it
 
@@ -30,7 +30,8 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 - `src/app/add/PlaceForm.tsx`: the form for new places and for updating a place. Each answer keeps the day it was last verified.
 - `src/lib/photos.ts`: photos, kept in the browser's IndexedDB. Every photo is shrunk and loses its hidden location data.
 - `src/lib/pages.tsx`: the policies and the About page. The policies are drafts that Queer Era must review before launch.
-- `src/data/burlington.json`: the places. `src/lib/places.ts` reads them, searches them and chooses pin pictures.
+- `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
+- `src/lib/places.ts`: searches places and chooses pin pictures.
 - `public/data/public-places.json`: places straight from public maps, loaded by `src/lib/listed.ts`. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so rebuilding the file can’t lose it.
 - `src/lib/store.ts`: saved places, needs, answers, added places, display name and settings, kept on the device.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre from `public/map/burlington.geojson`. It uses no outside map service, so nobody else learns where people look.

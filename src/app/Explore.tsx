@@ -27,7 +27,6 @@ export function Explore() {
   const mapArea = useRef<HTMLElement>(null);
 
   const wanted = new Set([...filters, ...(useNeeds ? needs : [])]);
-  const meets = (p: Place) => [...wanted].every((key) => p.answers[key] === "yes");
   const wantedKey = [...wanted].join(" ");
   const shown = useMemo(
     () => searchPlaces(places, query).filter((p) => !wantedKey || wantedKey.split(" ").every((key) => p.answers[key] === "yes")),
@@ -43,11 +42,9 @@ export function Explore() {
   const selected = shown.find((p) => p.id === selectedId);
   const active = filters.length + (useNeeds && needs.length ? 1 : 0);
 
-  const search = (text: string) => {
-    setQuery(text);
-    const found = searchPlaces(places, text).filter(meets);
-    if (text.trim() && found.length === 1) setSelectedId(found[0].id);
-  };
+  // When a search leaves one place, open it, also if the places load after the typing.
+  const onlyId = query.trim() && shown.length === 1 ? shown[0].id : undefined;
+  useEffect(() => { if (onlyId) setSelectedId(onlyId); }, [query, onlyId]);
   const clearFilters = () => {
     setFilters([]);
     setUseNeeds(false);
@@ -83,7 +80,7 @@ export function Explore() {
           <label className="search">
             <Icon name="search" size={22} />
             <span className="sr-only">Search places</span>
-            <input type="search" placeholder="Search places" value={query} onChange={(e) => search(e.target.value)} />
+            <input type="search" placeholder="Search places" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           <button type="button" className="filter-button" aria-haspopup="dialog" aria-label={active ? `Filters, ${active} on` : "Filters"} onClick={() => setFiltering(true)}>
             <Icon name="tune" size={26} />
@@ -106,7 +103,7 @@ export function Explore() {
       <section ref={mapArea} className="explore-map" aria-label="Map">
         <PlaceMap
           places={standing} quiet={quiet} narrowed={narrowed} fitKey={`${query.trim()}|${wantedKey}|${narrowed && listed}`}
-          hint={listed === "failed" ? "Places from public maps couldn’t be loaded" : "Zoom in to see more places"}
+          problem={listed === "failed" ? "Places from public maps couldn’t be loaded" : undefined}
           selectedId={selected?.id} onSelect={setSelectedId} onBackground={selected ? closeCard : undefined} describe={describe}
         />
         <div className="map-foot">

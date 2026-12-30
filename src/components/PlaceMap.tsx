@@ -36,6 +36,9 @@ function groupPlaces(map: LibreMap, places: Place[]): Group[] {
   return groups;
 }
 
+/** Close enough to show the places from public maps right away. */
+const START = { center: [-73.2128, 44.4778] as [number, number], zoom: 16.2 };
+
 /** Controls that float over the map. */
 const COVERS = ".explore-tools .search, .filter-button, .view-switch, .map-buttons button, .map-credit";
 
@@ -62,7 +65,7 @@ function quietPins(map: LibreMap, quiet: Place[], groups: Group[], selectedId: s
   return shown;
 }
 
-export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, onSelect, onBackground, describe }: {
+export function PlaceMap({ places, quiet, narrowed, fitKey, problem, selectedId, onSelect, onBackground, describe }: {
   /** Places people have added something to. They stand out, and groups count only these. */
   places: Place[];
   /** Places nobody has added anything to, shown as small pins. */
@@ -71,8 +74,8 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, on
   narrowed: boolean;
   /** The map moves to fit its places when this changes. */
   fitKey: string;
-  /** Shown when the map is too far out for every place to appear. */
-  hint: string;
+  /** Shown when some places are missing. */
+  problem?: string;
   selectedId?: string;
   onSelect: (id: string) => void;
   /** Called when someone taps the map itself. Without it, the tap centers the map. */
@@ -95,7 +98,7 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, on
     (async () => {
       try {
         if (!box.current) return;
-        created = await createMap(box.current, { center: [-73.2135, 44.4775], zoom: 14.6, title: "Map of Burlington. Every place on it is also in the list." });
+        created = await createMap(box.current, { ...START, title: "Map of Burlington. Every place on it is also in the list." });
         if (gone) return created.remove();
         const now = created;
         // Regroup pins a few times during a zoom, and once when the map stops.
@@ -115,6 +118,9 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, on
       setMap(null);
     };
   }, []);
+
+  // The first pins are placed before the buttons exist, so place them again once they do.
+  useLayoutEffect(() => { if (map) setStops((n) => n + 1); }, [map]);
 
   const groups = map ? groupPlaces(map, places) : [];
   const close = map !== null && map.getZoom() >= CLOSE_ZOOM;
@@ -154,7 +160,7 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, on
   }, [map]);
 
   // When a search or filter changes the list, show what is left.
-  const wide = narrowed ? [...places, ...quiet] : [...places, ...quiet.filter((p) => !p.listed)];
+  const wide = narrowed ? [...places, ...quiet] : places;
   const latest = useRef({ wide, all: [...places, ...quiet] });
   latest.current = { wide, all: [...places, ...quiet] };
   const lastKey = useRef(fitKey);
@@ -173,10 +179,11 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, on
     const card = map.getContainer().closest(".explore-map")?.querySelector<HTMLElement>(".place-card")?.offsetHeight ?? 0;
     const top = width < 720 ? 170 : 60;
     const bottom = height - card;
-    const alone = latest.current.wide.length === 1;
+    const alone = narrowed && latest.current.wide.length === 1;
     if (alone || x < 40 || x > width - 76 || y < top + 20 || y > bottom - 10) {
       map.easeTo({ center: [place.lon, place.lat], zoom: alone ? Math.max(map.getZoom(), 16.5) : map.getZoom(), offset: [0, (top + bottom) / 2 + 24 - height / 2] });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, selectedId]);
 
   const open = (group: Group) => {
@@ -218,12 +225,12 @@ export function PlaceMap({ places, quiet, narrowed, fitKey, hint, selectedId, on
         </ul>,
         map.getCanvasContainer(),
       )}
-      {map && hint && !close && !narrowed && !selectedId && <p className="map-hint">{hint}</p>}
+      {map && !selectedId && (problem || (!close && !narrowed)) && <p className="map-hint">{problem ?? "Zoom in to see more places"}</p>}
       {map && (
         <div className="map-buttons">
           <button type="button" aria-label="Zoom in" onClick={() => map.zoomIn()}><Icon name="plus" /></button>
           <button type="button" aria-label="Zoom out" onClick={() => map.zoomOut()}><Icon name="minus" /></button>
-          <button type="button" aria-label="Show all places" onClick={() => fit(wide)}><Icon name="all" /></button>
+          <button type="button" aria-label={narrowed ? "Show all matches" : "Go back to the start"} onClick={() => (narrowed ? fit(wide) : map.easeTo(START))}><Icon name="all" /></button>
         </div>
       )}
     </div>

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { PlaceList } from "@/components/PlaceList";
-import { countAnswers, LISTED_ID, searchPlaces, type Place } from "@/lib/places";
+import { countAnswers, currentId, LISTED_ID, searchPlaces, type Place } from "@/lib/places";
 import { useEveryPlace, useReady } from "@/lib/store";
 import { PlaceForm } from "./PlaceForm";
 
@@ -13,9 +13,10 @@ export function AddFlow() {
   const { places, listed } = useEveryPlace();
   const ready = useReady();
   const params = useSearchParams();
-  const place = places.find((p) => p.id === params.get("place"));
+  const wanted = currentId(params.get("place") ?? "");
+  const place = places.find((p) => p.id === wanted);
   if (!ready) return null;
-  if (!place && listed === "loading" && LISTED_ID.test(params.get("place") ?? "")) return <div className="page"><h1>Loading…</h1></div>;
+  if (!place && listed === "loading" && LISTED_ID.test(wanted)) return <div className="page"><h1>Loading…</h1></div>;
   if (place || params.has("new")) return <PlaceForm key={place?.id ?? "new"} place={place} places={places} />;
   return <ChoosePlace places={places} />;
 }

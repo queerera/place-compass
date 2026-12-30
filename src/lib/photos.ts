@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+import { currentId } from "./places";
 
 /** Photos are too big for the storage used for answers, so they have their own. */
 export interface Photo {
@@ -88,7 +89,10 @@ const listeners = new Set<() => void>();
 
 async function load() {
   loading = true;
-  all = (await run<Photo[]>("readonly", (store) => store.getAll()).catch(() => NONE)) ?? NONE;
+  const found = (await run<Photo[]>("readonly", (store) => store.getAll()).catch(() => NONE)) ?? NONE;
+  const moved = found.filter((photo) => currentId(photo.placeId) !== photo.placeId).map((photo) => ({ ...photo, placeId: currentId(photo.placeId) }));
+  if (moved.length) await run("readwrite", (store) => { moved.forEach((photo) => store.put(photo)); }).catch(() => {});
+  all = found.map((photo) => moved.find((m) => m.id === photo.id) ?? photo);
   listeners.forEach((listener) => listener());
 }
 

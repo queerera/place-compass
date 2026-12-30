@@ -95,7 +95,7 @@ main:focus, h1:focus { outline: none; }
 .map-pin[aria-pressed="true"] { background: rgb(255 255 255 / .85); box-shadow: 0 0 0 3px var(--ink); }
 .map-pin.quiet { width: 36px; height: 36px; border-radius: 9px; opacity: .92; }
 .map-pin.quiet:hover, .map-pin.quiet[aria-pressed="true"], .map-pin.quiet:focus-visible { opacity: 1; }
-.map-hint { position: absolute; left: 50%; bottom: 2.4rem; transform: translateX(-50%); margin: 0; padding: .4rem .9rem; background: rgb(255 255 255 / .94); border-radius: 18px; box-shadow: 0 1px 6px rgb(8 50 45 / .25); font-weight: 700; white-space: nowrap; pointer-events: none; }
+.map-hint { position: absolute; left: 50%; bottom: 2.4rem; transform: translateX(-50%); margin: 0; padding: .4rem .9rem; background: rgb(255 255 255 / .94); border-radius: 18px; box-shadow: 0 1px 6px rgb(8 50 45 / .25); font-weight: 700; width: max-content; max-width: calc(100% - 2rem); text-align: center; pointer-events: none; }
 .show-more { margin: 1rem auto; }
 .map-group { width: 48px; height: 48px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: var(--pine); box-shadow: 0 0 0 2px var(--pine); color: #fff; font-size: 1.125rem; font-weight: 800; }
 .map-group[data-selected] { box-shadow: 0 0 0 3px var(--ink); }

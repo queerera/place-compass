@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { isDay } from "./dates";
 import { findListed, useListed } from "./listed";
 import { clearPhotos } from "./photos";
-import { hasAnswers, LISTED_ID, OWN_ID, placeFromOwn, PLACES, type Check, type OwnPlace, type Place, type PlaceIcon } from "./places";
+import { currentId, hasAnswers, LISTED_ID, OLD_IDS, OWN_ID, placeFromOwn, type Check, type ListedPlace, type OwnPlace, type Place, type PlaceIcon } from "./places";
 import { ANSWERS, QUESTIONS, type Answer, type QuestionKey } from "./questions";
 import { ALIGNMENTS, CAPACITY, CATEGORIES, DAYS, RUBRIC_KEYS, SOCIALS, type DayHours, type Hours } from "./rubric";
 
@@ -23,8 +23,6 @@ export interface DeviceState {
   name?: string;
   prefs: Prefs;
 }
-
-export type ListedPlace = Pick<Place, "id" | "name" | "type" | "icon" | "address" | "lon" | "lat">;
 
 export const TEXT_SIZES = [
   { value: "normal", label: "Normal" },
@@ -137,14 +135,19 @@ export function parseState(raw: string | null): DeviceState {
     const data = record(JSON.parse(raw));
     const added = Array.isArray(data.added) ? data.added.map(parseOwn).filter((p) => p !== undefined) : [];
     const kept = Array.isArray(data.kept) ? data.kept.map(parseListed).filter((p) => p !== undefined) : [];
-    const known = new Set([...PLACES, ...added, ...kept].map((p) => p.id));
+    const saved = Array.isArray(data.saved) ? [...new Set<string>(data.saved.map(currentId))] : [];
     // The first test version kept bare answers, with no dates.
     const old = Object.entries(record(data.answers)).map(([id, answers]) => [id, { answers }] as const);
-    const checks = [...old, ...Object.entries(record(data.checks))].filter(([id]) => known.has(id)).map(([id, check]) => [id, parseCheck(check)]);
+    const checks = [...old, ...Object.entries(record(data.checks))].map(([id, check]) => [currentId(id), parseCheck(check)] as const);
+    for (const place of OLD_IDS.values()) {
+      const used = saved.includes(place.id) || checks.some(([id]) => id === place.id);
+      if (used && !kept.some((p) => p.id === place.id)) kept.push(place);
+    }
+    const known = new Set([...added, ...kept].map((p) => p.id));
     return {
-      saved: Array.isArray(data.saved) ? data.saved.filter((id) => known.has(id)) : [],
+      saved: saved.filter((id) => known.has(id)),
       needs: Array.isArray(data.needs) ? data.needs.filter(isQuestion) : [],
-      checks: Object.fromEntries(checks),
+      checks: Object.fromEntries(checks.filter(([id]) => known.has(id))),
       added,
       kept,
       name: text(data.name)?.slice(0, MAX_NAME),
@@ -243,7 +246,7 @@ export const useReady = () => useSyncExternalStore(nothing, () => true, () => fa
 export function useDevice() {
   const state = useSyncExternalStore(subscribe, read, () => EMPTY);
   const places = useMemo(
-    () => [...PLACES, ...state.added.map(placeFromOwn), ...state.kept.map((p): Place => ({ ...p, listed: true, answers: {}, dates: {} }))]
+    () => [...state.added.map(placeFromOwn), ...state.kept.map((p): Place => ({ ...p, listed: true, answers: {}, dates: {} }))]
       .map((place) => ({ ...place, ...state.checks[place.id] })),
     [state.added, state.kept, state.checks],
   );

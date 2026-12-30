@@ -6,10 +6,10 @@ import { expect, test, type Page } from "@playwright/test";
 const ROWS = JSON.parse(readFileSync("public/data/public-places.json", "utf8")) as [string, string, string, string, string, number, number][];
 const once = (row: (typeof ROWS)[number]) => row[1].length > 9 && /^[A-Za-z ]+$/.test(row[1]) && ROWS.filter((r) => `${r[1]} ${r[2]} ${r[4]}`.toLowerCase().includes(row[1].toLowerCase())).length === 1;
 const [LISTED, LISTED_NAME] = ROWS.find((row) => row[3] === "cafe" && once(row))!;
-const TOTAL = ROWS.length + 33;
+const TOTAL = ROWS.length;
 const near = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "place" : "places"} near Burlington`;
 
-const PATHS = ["/", "/saved", "/add", "/add?new=1", "/add?place=honey-road", "/community", "/profile", "/settings", "/about", "/data-sources", "/terms", "/privacy", "/guidelines", "/submissions", "/accessibility", "/copyright", "/needs", "/places/fletcher-free-library", `/places/${LISTED}`];
+const PATHS = ["/", "/saved", "/add", "/add?new=1", "/add?place=honey-road", "/community", "/profile", "/settings", "/about", "/data-sources", "/terms", "/privacy", "/guidelines", "/submissions", "/accessibility", "/copyright", "/needs", `/places/${LISTED}`];
 
 for (const path of PATHS) {
   test(`${path} passes the automatic accessibility checks and fits`, async ({ page }) => {
@@ -71,6 +71,9 @@ test("the map works from the keyboard", async ({ page }) => {
   // The map itself is drawn, not just the controls around it.
   await expect.poll(async () => (await map.locator("canvas").boundingBox())?.height ?? 0).toBeGreaterThan(500);
   // Only places with answers are counted in groups.
+  await map.getByRole("button", { name: "Zoom out" }).click();
+  await page.waitForTimeout(600);
+  await map.getByRole("button", { name: "Zoom out" }).click();
   const group = map.getByRole("button", { name: /^3 places near/ }).first();
   await group.focus();
   await page.keyboard.press("Enter");
@@ -187,7 +190,7 @@ test("a place already here gets answers with a date last verified", async ({ pag
   await expect(page.getByText("Last verified December 20, 2026")).toBeVisible();
   await noViolations(page);
   await page.goto("/community");
-  await expect(page.getByText("1 of 33 places checked")).toBeVisible();
+  await expect(page.getByText("1 place checked")).toBeVisible();
 });
 
 test("a new place can be added with photos and removed", async ({ page }) => {
@@ -290,16 +293,15 @@ test("places from public maps are small pins, and stand out once someone answers
   await page.goto("/");
   await expect(page.getByRole("status")).toHaveText(near(TOTAL));
   const map = page.getByRole("region", { name: "Map", exact: true });
-  await expect(map.getByText("Zoom in to see more places")).toBeVisible();
-  // Nobody has added anything yet, so no pin stands out and no group has a count.
+  // Nobody has added anything yet, so every pin is small and no group has a count.
   const quiet = map.locator(".map-pin.quiet");
   await expect(quiet.first()).toBeVisible();
   await expect(map.locator(".map-pin:not(.quiet), .map-group")).toHaveCount(0);
-  const far = new Set(await quiet.evaluateAll((pins) => pins.map((pin) => pin.getAttribute("data-ids"))));
-  expect([...far].filter((id) => /^(osm|ov)-/.test(id!))).toEqual([]);
-  await map.getByRole("button", { name: "Zoom in" }).click();
-  await page.waitForTimeout(600);
-  await map.getByRole("button", { name: "Zoom in" }).click();
+  await expect(map.getByText("Zoom in to see more places")).toBeHidden();
+  await map.getByRole("button", { name: "Zoom out" }).click();
+  await expect(map.getByText("Zoom in to see more places")).toBeVisible();
+  await expect(quiet).toHaveCount(0);
+  await map.getByRole("button", { name: "Go back to the start" }).click();
   await expect(map.locator('[data-ids^="osm-"], [data-ids^="ov-"]').first()).toBeVisible();
   await expect(map.getByText("Zoom in to see more places")).toBeHidden();
   await page.waitForTimeout(800); // The zoom has finished, so no pin is being replaced.
@@ -329,10 +331,10 @@ test("places from public maps are small pins, and stand out once someone answers
   await page.route("**/data/public-places.json", (route) => route.abort());
   await page.goto("/");
   await expect(map.locator(`.map-pin:not(.quiet)[data-ids="${LISTED}"]`)).toHaveCount(1);
-  await expect(page.getByRole("status")).toHaveText(near(34));
+  await expect(page.getByRole("status")).toHaveText(near(1));
   await expect(map.getByText("Places from public maps couldn’t be loaded")).toBeVisible();
   await page.goto("/community");
-  await expect(page.getByText("1 of 34 places checked")).toBeVisible();
+  await expect(page.getByText("1 place checked")).toBeVisible();
 });
 
 test("the list shows places from public maps a part at a time", async ({ page }) => {
@@ -346,4 +348,20 @@ test("the list shows places from public maps a part at a time", async ({ page })
   await expect(list.locator(".tile").nth(40).getByRole("link").first()).toBeFocused();
   await page.getByRole("searchbox").fill(LISTED_NAME);
   await expect(list.getByRole("link", { name: LISTED_NAME })).toHaveCount(1);
+});
+
+test("what was kept for a starter place moves to its public-map place", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("place-compass:v1", JSON.stringify({ saved: ["flynn"], checks: { flynn: { answers: { step_free_entrance: "yes" }, dates: { step_free_entrance: "2026-12-30" } } } }));
+  });
+  await page.goto("/places/flynn");
+  await expect(page).toHaveURL(/\/places\/ov-9a81a9fd/);
+  await expect(page.getByRole("heading", { level: 1, name: "The Flynn" })).toBeVisible();
+  await expect(page.getByText("1 of 56 questions answered")).toBeVisible();
+  await page.goto("/saved");
+  await expect(page.getByRole("link", { name: "The Flynn" })).toHaveCount(1);
+  await page.goto("/");
+  const map = page.getByRole("region", { name: "Map", exact: true });
+  await expect(map.locator('.map-pin:not(.quiet)[data-ids^="ov-9a81a9fd"]')).toHaveCount(1);
+  await expect(page.getByRole("status")).toHaveText(near(TOTAL));
 });

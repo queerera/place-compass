@@ -51,10 +51,16 @@ export const LISTED_ID = /^(osm-[nwr]\d+|ov-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f
 
 export const TOWN = "Burlington, Vermont";
 
-/** These are real places, so nothing is assumed: every answer starts empty. */
-export const PLACES: readonly Place[] = burlington.map(({ id, name, type, icon, address, lon, lat }) => ({
-  id, name, type, icon: icon as PlaceIcon, address, lon, lat, answers: {}, dates: {},
-}));
+/** What is kept about a public-map place on a device. */
+export type ListedPlace = Pick<Place, "id" | "name" | "type" | "icon" | "address" | "lon" | "lat">;
+
+/**
+ * The first test version had 33 hand-picked places with short ids. They are now
+ * ordinary public-map places, so anything kept under an old id moves to the new one.
+ */
+export const OLD_IDS: ReadonlyMap<string, ListedPlace> = new Map(burlington.map(({ id, name, type, icon, address, lon, lat, overtureId }) =>
+  [id, { id: `ov-${overtureId}`, name, type, icon: icon as PlaceIcon, address: `${address}, Burlington`, lon, lat }]));
+export const currentId = (id: string) => OLD_IDS.get(id)?.id ?? id;
 
 const ICONS: [PlaceIcon, string[]][] = [
   ["cafe", ["Cafe", "Bakery"]],
@@ -77,8 +83,7 @@ export const categoriesOf = (place: Place) => place.own?.categories ?? [place.ty
 /** The address to show and to look up in a directions app. */
 export const fullAddress = (place: Place) =>
   place.own ? place.address
-  : place.listed ? (place.address ? `${place.address}, VT` : "No street address listed")
-  : `${place.address}, Burlington, VT`;
+  : place.address ? `${place.address}, VT` : "No street address listed";
 
 export const isAnswered = (value: AnswerValue | undefined) => value !== undefined && value !== "not_set" && value !== "unsure";
 

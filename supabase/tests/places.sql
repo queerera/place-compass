@@ -6,6 +6,8 @@ select 'osm-n' || n, (array['Verità Café','Main Street Books','Joe’s Diner',
   n || ' Main St', 'Town ' || n % 900, (array['CT','MA','ME','NH','RI','VT'])[1 + n % 6],
   extensions.st_setsrid(extensions.st_makepoint(-73.5 + 6.5 * random(), 41 + 6 * random()), 4326), 'test'
 from generate_series(1, 370000) n;
+-- On an empty database the starter places have no public-map twin, so they are still here.
+delete from places where id <> 'flynn';
 insert into map_places (id, name, type, icon, state, location, source)
 select replaces_map_id, 'DUPLICATE', 'x', 'shop', 'VT', location, 'test' from places where id = 'flynn';
 insert into places (id, map_place_id) values ('osm-n5', 'osm-n5');
@@ -28,7 +30,7 @@ begin
   assert not exists (select from search_places('DUPLICATE')), 'replaced places are hidden';
   select * into r from get_place('osm-n5');
   assert r.checks = '{"answers":{"step_free_entrance":"yes"},"dates":{"step_free_entrance":"2026-12-30","venue_capacity":"2026-12-29"},"capacity":80}', r.checks;
-  select count(*) into n from community_places_in_view(-180, -90, 180, 90); assert n = 34, 'community places';
+  select count(*) into n from community_places_in_view(-180, -90, 180, 90); assert n = 2, 'community places';
   select count(*) into n from map_places_in_view(-73.3, 44.4, -73.1, 44.5); assert n between 100 and 1000, 'in view ' || n;
   assert not exists (select from map_places_in_view(-73.22, 44.47, -73.2, 44.49) where name = 'DUPLICATE'), 'no double pin';
   begin insert into places (id, map_place_id) values ('osm-n6', 'osm-n6'); assert false, 'anon could write'; exception when insufficient_privilege then null; end;

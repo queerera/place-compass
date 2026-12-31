@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PinKey } from "@/components/IconKey";
 
 /** Policies and About. These are plain-language drafts for the test version. Queer Era must review them before launch. */
 export interface InfoPage { slug: string; title: string; group: "policy" | "about"; draft?: boolean; body: ReactNode }
@@ -6,17 +7,6 @@ export interface InfoPage { slug: string; title: string; group: "policy" | "abou
 export const CONTACT = "support@queerera.org";
 const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 const site = <a href="https://queerera.org">Queer Era</a>;
-
-const PIN_KEY = [
-  ["cafe-step-free", "Blue circle: step-free entrance"],
-  ["cafe-sometimes", "Yellow diamond: sometimes, or only partly"],
-  ["cafe-steps", "White square: not step-free"],
-  ["cafe-step-free-unchecked", "Dashed: what OpenStreetMap says about wheelchair access"],
-  ["cafe-unknown", "Small, gray and dashed: nothing known yet"],
-  ["cafe-unknown-restroom", "Toilet: has restrooms"],
-  ["cafe-unknown-restroom-accessible", "Dark toilet badge: accessible restroom"],
-  ["cafe-unknown-restroom-all-gender", "Square toilet badge: all-gender restroom"],
-];
 
 export const PAGES: InfoPage[] = [
   {
@@ -32,12 +22,7 @@ export const PAGES: InfoPage[] = [
           <li>If nobody has answered a question, we say so. We never guess.</li>
         </ul>
         <h2 id="pins">What the pins mean</h2>
-        <ul className="plain pin-key">
-          {PIN_KEY.map(([pin, words]) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <li key={pin} className="with-icon"><img src={`/pins/${pin}.svg`} alt="" width={48} height={48} />{words}</li>
-          ))}
-        </ul>
+        <PinKey />
         <p>A solid outline means someone here answered. A dashed outline means nobody here has checked, and any facts come from OpenStreetMap. The picture inside shows the kind of place.</p>
         <h2>This is a test version</h2>
         <p>There are no accounts yet, and what you add stays on your device. Shared answers, sign-in, and local leaders come later.</p>
@@ -152,7 +137,7 @@ export const PAGES: InfoPage[] = [
         <h2>Answers</h2>
         <ul>
           <li>Use the date you checked in person, not the date you filled in the form.</li>
-          <li>Choose Sometimes when it depends on the day, the door or the staff, and explain it in the notes.</li>
+          <li>Choose Varies when it depends on the day, the door or the staff, and explain it in the notes.</li>
           <li>Only someone who owns, runs or works for a place should set its queer alignment.</li>
         </ul>
         <h2>Photos</h2>

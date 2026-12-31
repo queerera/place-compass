@@ -7,6 +7,7 @@ import { AnswerMark } from "@/components/AnswerRow";
 import { CategoryPills } from "@/components/CategoryPills";
 import { DirectionsLink } from "@/components/DirectionsLink";
 import { Icon } from "@/components/Icon";
+import { IconKey } from "@/components/IconKey";
 import { PhotoView } from "@/components/PhotoView";
 import { Pin } from "@/components/Pin";
 import { SaveButton } from "@/components/SaveButton";
@@ -163,8 +164,14 @@ function AccessBox({ place }: { place: Place }) {
   const has = (key: string) => (key === CAPACITY ? place.capacity !== undefined : place.answers[key] !== undefined);
   return (
     <section className="access" aria-labelledby="access-title">
-      <h2 id="access-title">Accessibility and wellbeing</h2>
-      <p>{verified ? <><strong>Last verified {showDay(verified)}</strong><br /></> : <><strong>Not verified yet</strong><br /></>}{answerSummary(place)}</p>
+      <div className="access-head">
+        <Pin place={place} size={64} />
+        <div>
+          <h2 id="access-title">Accessibility & Wellbeing</h2>
+          <p>{verified ? <><strong>Last verified {showDay(verified)}</strong><br /></> : <><strong>Not verified yet</strong><br /></>}{answerSummary(place)}</p>
+        </div>
+      </div>
+      <IconKey />
       <ul className="plain legend" aria-hidden="true">{ANSWERS.map((a) => <li key={a}><AnswerMark value={a} size={22} />{ANSWER_LABELS[a]}</li>)}</ul>
       {RUBRIC.map((section) => {
         const given = section.items.filter((item) => has(item.key));

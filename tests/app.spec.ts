@@ -165,7 +165,7 @@ test("a place already here gets answers with a date last verified", async ({ pag
   for (const group of await page.locator(".place-form details").all()) await group.evaluate((el: HTMLDetailsElement) => { el.open = true; });
   await expect(page.getByRole("textbox", { name: "Venue Capacity" })).toBeVisible();
   await tap(page, "Step-Free Entrance", 1, "Yes");
-  await tap(page, "Accessible Indoor Restroom", 3, "Sometimes");
+  await tap(page, "Accessible Indoor Restroom", 3, "Varies");
   await tap(page, "Seating Available", 4, "Unsure");
   await tap(page, "Seating Available", 1, "not set");
   await page.getByRole("button", { name: "About Step-Free Entrance" }).click();
@@ -190,6 +190,9 @@ test("a place already here gets answers with a date last verified", async ({ pag
   await expect(page.getByText("Last verified December 30, 2026")).toBeVisible();
   await page.getByRole("button", { name: "About Accessible Indoor Restroom" }).click();
   await expect(page.getByText("Last verified December 20, 2026")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByText("What the icons mean").click();
+  await expect(page.getByText("Varies: It depends on the day")).toBeVisible();
   await noViolations(page);
   await page.goto("/community");
   await expect(page.getByText("1 place checked")).toBeVisible();
@@ -412,7 +415,7 @@ test("OpenStreetMap facts have their own box and never count as answers", async 
   await giveFacts(page);
   await page.goto(`/places/${id}`);
   const box = page.getByRole("region", { name: "From OpenStreetMap" });
-  await expect(box.getByRole("listitem")).toHaveText([/^Wheelchair access: Sometimes/, /^Has Restrooms: Yes/, /^Cash Payment Accepted: No/]);
+  await expect(box.getByRole("listitem")).toHaveText([/^Wheelchair access: Varies/, /^Has Restrooms: Yes/, /^Cash Payment Accepted: No/]);
   await expect(box.getByText("last edited May 6, 2024")).toBeVisible();
   await expect(box.getByText("“One low step at the front”")).toBeVisible();
   await expect(page.locator(".hero-empty img")).toHaveAttribute("src", /-sometimes-restroom-unchecked\.svg$/);
@@ -440,13 +443,13 @@ test("the map shows OpenStreetMap facts on dashed pins, outside groups", async (
   await expect(map.locator(".map-pin.quiet")).toHaveCount(0);
   await expect(pin).toHaveClass("map-pin facts");
   await expect(pin.locator("img")).toHaveAttribute("src", /-sometimes-restroom-unchecked\.svg$/);
-  await expect(pin).toHaveAccessibleName(/Not checked here\. OpenStreetMap says: Wheelchair access: Sometimes\. Has restrooms$/);
+  await expect(pin).toHaveAccessibleName(/Not checked here\. OpenStreetMap says: Wheelchair access: Varies\. Has restrooms$/);
   await expect(map.locator(".map-group")).toHaveCount(0);
   await pin.focus();
   await page.keyboard.press("Enter");
   const card = page.locator(".place-card");
   await expect(card.getByRole("heading", { name: "From OpenStreetMap, not checked here" })).toBeVisible();
-  await expect(card.getByRole("listitem").filter({ hasText: "Wheelchair access" })).toContainText("Sometimes");
+  await expect(card.getByRole("listitem").filter({ hasText: "Wheelchair access" })).toContainText("Varies");
   await noViolations(page);
   await card.getByRole("link", { name: "About these facts" }).click();
   await expect(page.getByRole("region", { name: "From OpenStreetMap" }).getByRole("heading")).toBeInViewport();
@@ -487,10 +490,10 @@ test("filters include OpenStreetMap facts, marked as not checked", async ({ page
   const tiles = page.getByRole("region", { name: "List of places" }).locator(".tile");
   await expect(tiles).toHaveCount(3);
   await expect(tiles.nth(2)).toContainText(name);
-  await expect(tiles.nth(2)).toContainText("Not checked here. OpenStreetMap says: Wheelchair access: Sometimes. Has restrooms");
+  await expect(tiles.nth(2)).toContainText("Not checked here. OpenStreetMap says: Wheelchair access: Varies. Has restrooms");
   await noViolations(page);
 
-  // "Sometimes" is not a yes, as with people's answers.
+  // "Varies" is not a yes, as with people's answers.
   await page.getByRole("button", { name: "Filters, 1 on" }).click();
   await sheet.getByRole("checkbox", { name: "Step-free entrance" }).check();
   await sheet.getByRole("button", { name: "Show 2 places" }).click();

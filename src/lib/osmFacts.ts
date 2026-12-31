@@ -22,7 +22,7 @@ export interface OsmFacts {
 
 /** OpenStreetMap facts that don't mean the same as any of our questions. */
 const OTHERS = [
-  { key: "wheelchair", label: "Wheelchair access", help: "One answer for the entrance and the rooms inside. “Sometimes” means only part of the place, or a small step at the door." },
+  { key: "wheelchair", label: "Wheelchair access", help: "One answer for the entrance and the rooms inside. “Varies” means only part of the place, or a small step at the door." },
   { key: "wifi", label: "Wi-Fi", help: "It may cost money or be only for customers." },
 ];
 const KINDS = [OTHERS[0], ...RUBRIC.flatMap((section) => section.items), OTHERS[1]];

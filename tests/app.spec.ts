@@ -428,7 +428,7 @@ test("OpenStreetMap facts have their own box and never count as answers", async 
   await expect(box).toHaveCount(0);
 });
 
-test("the map shows OpenStreetMap facts on dashed pins, outside groups and filters", async ({ page }) => {
+test("the map shows OpenStreetMap facts on dashed pins, outside groups", async ({ page }) => {
   const [id, name] = OSM_ROW;
   await giveFacts(page);
   await page.goto("/");
@@ -454,9 +454,6 @@ test("the map shows OpenStreetMap facts on dashed pins, outside groups and filte
   await page.goto("/");
   await page.getByRole("searchbox").fill(name);
   await expect(pin).toHaveClass("map-pin facts");
-  await page.getByRole("button", { name: "Filters" }).click();
-  await page.getByRole("checkbox", { name: "Has restrooms" }).check();
-  await expect(page.getByRole("button", { name: "Show 0 places" })).toBeVisible();
 
   // Someone's own answer replaces all of OpenStreetMap's on the pin.
   await page.goto(`/add?place=${id}`);
@@ -466,4 +463,36 @@ test("the map shows OpenStreetMap facts on dashed pins, outside groups and filte
   await page.goto("/");
   await expect(pin).toHaveClass("map-pin");
   await expect(pin.locator("img")).toHaveAttribute("src", /-step-free\.svg$/);
+});
+
+test("filters include OpenStreetMap facts, marked as not checked", async ({ page }) => {
+  await giveAnswers(page);
+  await giveFacts(page);
+  const [id, name] = OSM_ROW;
+  await page.goto("/");
+  const sheet = page.getByRole("dialog", { name: "Show only places with" });
+  await page.getByRole("button", { name: "Filters" }).click();
+  await sheet.getByRole("checkbox", { name: "Has restrooms" }).check();
+  await expect(sheet.getByText("1 of these is not checked here.")).toBeVisible();
+  await noViolations(page);
+  await sheet.getByRole("button", { name: "Show 3 places" }).click();
+  await expect(page.getByRole("status")).toHaveText("3 places with what you need. 1 not checked here");
+  // A search inside the filter still says it, and shows the dashed pin.
+  await page.getByRole("searchbox").fill(name);
+  await expect(page.getByRole("status")).toHaveText(`${matches(1, name)}. Not checked here`);
+  await expect(page.locator(`.map-pin.facts[data-ids="${id}"]`)).toBeVisible();
+  await page.getByRole("searchbox").fill("");
+  if (await page.getByRole("button", { name: "List", exact: true }).isVisible()) await page.getByRole("button", { name: "List", exact: true }).click();
+  // Checked places come first, however near the others are.
+  const tiles = page.getByRole("region", { name: "List of places" }).locator(".tile");
+  await expect(tiles).toHaveCount(3);
+  await expect(tiles.nth(2)).toContainText(name);
+  await expect(tiles.nth(2)).toContainText("Not checked here. OpenStreetMap says: Wheelchair access: Sometimes. Has restrooms");
+  await noViolations(page);
+
+  // "Sometimes" is not a yes, as with people's answers.
+  await page.getByRole("button", { name: "Filters, 1 on" }).click();
+  await sheet.getByRole("checkbox", { name: "Step-free entrance" }).check();
+  await sheet.getByRole("button", { name: "Show 2 places" }).click();
+  await expect(page.getByRole("status")).toHaveText(meets(2));
 });

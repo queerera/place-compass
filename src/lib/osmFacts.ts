@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { isDay } from "./dates";
+import type { Status } from "./listed";
 import type { OsmPin, Place, PlaceIcon } from "./places";
 import { ANSWERS, type Answer } from "./questions";
 import { RUBRIC } from "./rubric";
@@ -9,7 +10,8 @@ import { RUBRIC } from "./rubric";
 /**
  * What OpenStreetMap says about access at a place. It comes from our own files in
  * public/openstreetmap and is never mixed with people's answers. The map shows it
- * with dashed pins, and it never changes filters, group counts or badges. See scripts/build_openstreetmap_facts.py.
+ * with dashed pins, filters mark it as unchecked, and it never changes group
+ * counts or badges. See scripts/build_openstreetmap_facts.py.
  */
 export interface OsmFacts {
   /** The day someone last changed anything in the OpenStreetMap record. It is not a day anyone checked these facts. */
@@ -97,12 +99,12 @@ function loadMapped() {
 }
 
 export function useOsmPins() {
-  const [pins, setPins] = useState(NONE);
+  const [found, setFound] = useState<{ pins: typeof NONE; status: Status }>({ pins: NONE, status: "loading" });
   useEffect(() => {
     let gone = false;
     // Without the file, these places keep their small unknown pins.
-    loadMapped().then((all) => { if (!gone) setPins(all); }, () => {});
+    loadMapped().then((all) => { if (!gone) setFound({ pins: all, status: "ready" }); }, () => { if (!gone) setFound({ pins: NONE, status: "failed" }); });
     return () => { gone = true; };
   }, []);
-  return pins;
+  return found;
 }

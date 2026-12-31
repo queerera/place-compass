@@ -33,7 +33,7 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 - `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
 - `src/lib/places.ts`: searches places and chooses pin pictures.
 - `src/lib/listed.ts`: the only file that talks to the Place Compass database. It loads the public-map places in view, searches all of New England, and gets single places. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so a new list can’t lose it. The database itself is described on the `database` branch.
-- `src/lib/osmFacts.ts`: what OpenStreetMap says about access at a place, shown in its own box and on dashed pins. It never changes filters, group counts or badges.
+- `src/lib/osmFacts.ts`: what OpenStreetMap says about access at a place, shown in its own box and on dashed pins. Filters include it, marked as not checked. It never changes group counts or badges.
 - `src/lib/store.ts`: saved places, needs, answers, added places, display name and settings, kept on the device.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre. `mapFile.ts` reads the background map from our own storage, so no other map company learns where people look.
 - `scripts/build_burlington.py`: rebuilds `burlington.json` from Overture Maps.

@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { regionOf } from "../src/lib/regions";
 import { DATABASE, ROWS, test } from "./offline";
+
+const SKYLINES = JSON.parse(readFileSync("src/data/skylines.json", "utf8")) as { id: string; windows: number[][] }[];
 
 /** A place straight from public maps, as listed in the file. */
 const once = (row: (typeof ROWS)[number]) => row[1].length > 9 && /^[A-Za-z ]+$/.test(row[1]) && ROWS.filter((r) => `${r[1]} ${r[2]} ${r[4]}`.toLowerCase().includes(row[1].toLowerCase())).length === 1;
@@ -498,4 +501,33 @@ test("filters include OpenStreetMap facts, marked as not checked", async ({ page
   await sheet.getByRole("checkbox", { name: "Step-free entrance" }).check();
   await sheet.getByRole("button", { name: "Show 2 places" }).click();
   await expect(page.getByRole("status")).toHaveText(meets(2));
+});
+
+test("each town shows its own skyline, lit from the ground floor up", async ({ page }) => {
+  for (const { id, windows } of SKYLINES) expect(windows.map(([, y]) => y), id).toEqual(windows.map(([, y]) => y).sort((a, b) => b - a));
+  const at = (lat: number, lon: number) => regionOf({ lat, lon });
+  expect(at(42.36, -71.06)).toEqual({ name: "Boston", skyline: "boston" });
+  expect(at(42.377, -71.117).name).toBe("Cambridge");
+  expect(at(42.636, -71.314)).toEqual({ name: "Lowell", skyline: "shared-mill-city" });
+  expect(at(41.67, -70.3)).toEqual({ skyline: "shared-harbor-town" }); // Cape Cod
+  expect(at(43.65, -72.32)).toEqual({ skyline: "shared-village-green" }); // Lebanon, New Hampshire
+  expect(at(44.8, -68.78)).toEqual({ skyline: undefined }); // Bangor
+  const used = new Set<string | undefined>();
+  for (let lat = 41; lat < 45.3; lat += 0.02) for (let lon = -73.7; lon < -67; lon += 0.02) used.add(at(lat, lon).skyline);
+  for (const { id } of SKYLINES) expect(used, id).toContain(id);
+
+  // Three places in Burlington count there. The one in Boston does not.
+  await page.addInitScript(() => {
+    const spots = [[-73.213, 44.477], [-73.21, 44.48], [-73.22, 44.47], [-71.06, 42.36]];
+    const kept = spots.map(([lon, lat], i) => ({ id: `osm-n${i + 1}`, name: `Place ${i}`, type: "Cafe", icon: "cafe", address: "", lon, lat }));
+    const checks = Object.fromEntries(kept.map(({ id }) => [id, { answers: { step_free_entrance: "yes" }, dates: { step_free_entrance: "2026-12-30" } }]));
+    localStorage.setItem("place-compass:v1", JSON.stringify({ saved: [], checks, kept }));
+  });
+  await page.goto("/community");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Burlington");
+  await expect(page.getByText("3 places checked")).toBeVisible();
+  const picture = page.getByRole("img", { name: /^Burlington at night/ });
+  const lit = await picture.locator("rect").evaluateAll((all) => all.map((w) => w.getAttribute("fill") === "#FFD34E"));
+  expect(lit).toEqual(lit.map((_, i) => i < 4)); // 3 of 25 places, 34 windows
+  await noViolations(page);
 });

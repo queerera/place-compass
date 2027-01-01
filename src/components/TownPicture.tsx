@@ -1,3 +1,14 @@
+import SKYLINES from "@/data/skylines.json";
+
+interface Shape { d: string; fill?: string; stroke?: string; width?: number; opacity?: number }
+interface Skyline {
+  id: string; alt: string; viewBox: string;
+  back: Shape[]; lines: Shape[]; front: Shape[]; frontLines: Shape[];
+  /** Left and top of each window, in the order they light up: from the ground floor up. */
+  windows: number[][];
+  windowSize: number[];
+}
+
 const BUILDINGS = [
   { x: 8, y: 58, w: 40, color: "#1B6B60", roof: true },
   { x: 52, y: 34, w: 34, color: "#5A1E8C", roof: false },
@@ -10,27 +21,42 @@ const BUILDINGS = [
 ];
 const STARS = [[24, 14], [74, 12], [118, 20], [206, 14], [256, 18], [300, 10], [214, 36]];
 
-const WINDOWS = BUILDINGS.flatMap(({ x, y, w }) => {
-  const found: [number, number][] = [];
-  for (let top = y + 8; top < 106; top += 17) found.push([x + w / 2 - 11, top], [x + w / 2 + 2, top]);
-  return found;
-});
+/** The plain night town, for places with no skyline of their own or to share. */
+const PLAIN: Skyline = {
+  id: "plain", alt: "A town at night.", viewBox: "0 0 360 130",
+  back: [
+    ...STARS.map(([x, y]) => ({ d: `M${x - 1.6} ${y}a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z`, fill: "#FFFFFF" })),
+    { d: "M329 14a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z", fill: "#FFE9A8" },
+    ...BUILDINGS.map(({ x, y, w, color, roof }) => ({ d: `M${x} ${y}${roof ? `L${x + w / 2} ${y - 17}L${x + w} ${y}` : `H${x + w}`}V130H${x}Z`, fill: color })),
+  ],
+  windows: BUILDINGS.flatMap(({ x, y, w }) => {
+    const found: number[][] = [];
+    for (let top = y + 8; top < 106; top += 17) found.push([x + w / 2 - 11, top], [x + w / 2 + 2, top]);
+    return found;
+  }).sort((a, b) => b[1] - a[1] || a[0] - b[0]),
+  windowSize: [9, 10],
+  lines: [], frontLines: [],
+  front: [{ d: "M0 124H360V130H0Z", fill: "#0B2B28" }],
+};
 
-/** The town at night. `share` (0 to 1) is how many windows are lit. */
-export function TownPicture({ share }: { share: number }) {
-  const lit = Math.round(WINDOWS.length * share);
+const draw = (shapes: Shape[], opacity?: number) => shapes.map((s, i) => (
+  <path key={i} d={s.d} fill={s.fill ?? "none"} stroke={s.stroke} strokeWidth={s.width} strokeLinecap={s.stroke && !opacity ? "round" : undefined} opacity={s.opacity ?? opacity} />
+));
+
+/** A town at night. `share` (0 to 1) is how many windows are lit: one as soon as there is anything, all only at 1. */
+export function TownPicture({ skyline, share }: { skyline?: string; share: number }) {
+  const town = (SKYLINES as Skyline[]).find(({ id }) => id === skyline) ?? PLAIN;
+  const lit = share > 0 ? Math.max(1, Math.floor(town.windows.length * share)) : 0;
+  const [width, height] = town.windowSize;
   return (
-    <svg viewBox="0 0 360 130" aria-hidden="true">
-      {STARS.map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.6" fill="#FFFFFF" />)}
-      <circle cx="338" cy="14" r="9" fill="#FFE9A8" />
-      {BUILDINGS.map(({ x, y, w, color, roof }) => (
-        <path key={x} fill={color} d={`M${x} ${y}${roof ? `L${x + w / 2} ${y - 17}L${x + w} ${y}` : `H${x + w}`}V130H${x}Z`} />
+    <svg viewBox={town.viewBox} role="img" aria-label={town.alt} data-skyline={town.id}>
+      {draw(town.back)}
+      {town.windows.map(([x, y], i) => (
+        <rect key={i} x={x} y={y} width={width} height={height} rx="1" fill={i < lit ? "#FFD34E" : "#0B2B28"} />
       ))}
-      {/* 37 shares no factor with the window count, so lit windows scatter evenly. */}
-      {WINDOWS.map(([x, y], i) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width="9" height="10" rx="1.5" fill={(i * 37) % WINDOWS.length < lit ? "#FFD34E" : "#0B2B28"} />
-      ))}
-      <path d="M0 124H360V130H0Z" fill="#0B2B28" />
+      {draw(town.lines, 0.75)}
+      {draw(town.front)}
+      {draw(town.frontLines)}
     </svg>
   );
 }

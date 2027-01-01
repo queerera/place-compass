@@ -130,6 +130,7 @@ main:focus, h1:focus { outline: none; }
 .town { overflow: hidden; background: var(--pine); border-radius: 20px; color: #fff; }
 .town svg { display: block; width: 100%; margin-top: .75rem; }
 .town div { padding: 1rem; background: #0b2b28; }
+.town a, .town a:hover { color: #fff; }
 .big { font-size: 1.5rem; line-height: 1.2; }
 .goal { display: flex; align-items: center; gap: .9rem; padding: 1rem; background: #f1e9fb; border-radius: 20px; }
 progress { display: block; width: 100%; height: 12px; margin: .6rem 0 .4rem; appearance: none; border: 0; border-radius: 6px; overflow: hidden; background: #d3bfee; }

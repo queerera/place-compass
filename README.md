@@ -48,6 +48,7 @@ The lock covers everything this app serves. It does not cover this public reposi
 - `src/lib/share.ts`: shares answers and added places. Everything is kept on the device first, so nothing is lost if sharing fails. Who gave an answer is never public.
 - `src/components/ReportPlace.tsx`: “Report closed or wrong”. Reports wait in the `reports` table for Queer Era.
 - `supabase`: the database. The newest answer to a question is the one shown. To block someone and undo what they shared, run `select private.undo_member('their id')`.
+- `src/data/skylines.json`: the 27 night skylines on the Community page. Windows are listed from the ground floor up, and light in that order. `src/lib/regions.ts` decides which town shows which one, and which places light it.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre. `mapFile.ts` reads the background map from our own storage, so no other map company learns where people look.
 - `scripts/build_burlington.py`: rebuilds `burlington.json` from Overture Maps.
 - `scripts/build_new_england_map.py`: rebuilds the background map of New England.

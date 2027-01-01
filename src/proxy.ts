@@ -4,8 +4,8 @@ import { lockScreen } from "@/lib/lockScreen";
 
 const COOKIE = "place-compass-key";
 const DAYS_30 = 60 * 60 * 24 * 30;
-/** What the lock screen itself needs. */
-const OPEN = /^\/(icon\.svg|lock\/[\w-]+\.(mp4|png|woff2))$/;
+/** What the lock screen itself needs, and the icons and picture that phones and shared links show. */
+const OPEN = /^\/(icon\.svg|favicon\.ico|apple-icon\.png|opengraph-image\.png|manifest\.webmanifest|icons\/[\w-]+\.png|lock\/[\w-]+\.(mp4|png|woff2))$/;
 
 /** What the browser keeps instead of the password. A new password makes old ones useless. */
 const keyFor = (password: string) => createHmac("sha256", password).update("place-compass lock screen").digest("hex");
@@ -36,8 +36,11 @@ export async function proxy(request: NextRequest) {
     }
     wrong = true;
   }
+  // Apps that preview a shared link ignore pages that answer 401, so a page address answers 200.
+  // It is still only the lock screen. Files keep answering 401.
+  const isPage = ["GET", "HEAD"].includes(request.method) && !/^\/(_next|api)\/|\.\w+$/.test(request.nextUrl.pathname);
   return new NextResponse(lockScreen(wrong), {
-    status: 401,
+    status: isPage ? 200 : 401,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
 }

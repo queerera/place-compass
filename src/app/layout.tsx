@@ -5,11 +5,14 @@ import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-800.css";
 import { ApplySettings } from "@/components/ApplySettings";
 import { Nav } from "@/components/Nav";
+import { DESCRIPTION, SITE } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: { default: "Place Compass", template: "%s | Place Compass" },
-  description: "Know before you go. Find out if a place works for you, from people who have been there.",
+  description: DESCRIPTION,
+  openGraph: { siteName: "Place Compass", type: "website" },
   // Remove when the app is ready for the public.
   robots: { index: false, follow: false },
 };

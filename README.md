@@ -32,6 +32,7 @@ The lock covers everything this app serves. It does not cover this public reposi
 ## How it is built
 
 - `src/proxy.ts`: checks the password before anything is served. `src/lib/lockScreen.ts` is the page it shows.
+- `scripts/build-icons.mjs`: draws the browser tab icon, the home screen icons and the share image from the logo. They load without the password, and locked pages answer 200 instead of 401, so shared links show a preview.
 - `src/data/rubric.json`: all 56 questions, copied from the Queer Era rubric. If a question changes there, change it here too.
 - `src/lib/questions.ts`: the five main questions, used for filters and needs. Their keys are part of the rubric.
 - `src/app/add/PlaceForm.tsx`: the form for new places and for updating a place. Each answer keeps the day it was last verified.

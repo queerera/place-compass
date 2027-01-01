@@ -1,3 +1,5 @@
+import { DESCRIPTION, SITE } from "@/lib/site";
+
 /**
  * The page people see until they enter the password. It is one plain page, so
  * none of the app has to load first, and the form works without JavaScript.
@@ -10,7 +12,21 @@ export const lockScreen = (wrong: boolean) => `<!DOCTYPE html>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#eff4f2">
 <title>${wrong ? "Error: wrong password" : "Enter the password"} | Place Compass</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="description" content="${DESCRIPTION}">
+<meta property="og:title" content="Place Compass">
+<meta property="og:description" content="${DESCRIPTION}">
+<meta property="og:site_name" content="Place Compass">
+<meta property="og:type" content="website">
+<meta property="og:image" content="${SITE}/opengraph-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Place Compass. Know before you go. The logo, a compass needle in an open doorway, with map pins on both sides.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 ${[400, 700, 800].map((weight) => `@font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: ${weight}; font-display: swap; src: url("/lock/letters-${weight}.woff2") format("woff2"); }`).join("\n")}
 * { box-sizing: border-box; }

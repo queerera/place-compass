@@ -8,13 +8,27 @@ const PASSWORD = "only for tests";
 test("nothing is served without the password", async ({ request }) => {
   for (const path of ["/", "/settings", "/places/flynn", "/openstreetmap/00.json", "/openstreetmap/map.json", "/logo.svg", "/lock/../openstreetmap/00.json", "/_next/static/none.js", "/_next/image?url=%2Flogo.svg&w=64&q=75"]) {
     const answer = await request.get(path);
-    expect(answer.status(), path).toBe(401);
+    expect(answer.status(), path).toBe(/^\/(settings|places\/flynn)?$/.test(path) ? 200 : 401);
     expect(await answer.text(), path).toContain("This test version is locked");
     expect(answer.headers()["cache-control"], path).toBe("no-store");
     expect(answer.headers()["x-frame-options"], path).toBe("DENY");
   }
-  expect((await request.get("/", { headers: { cookie: `place-compass-key=${"0".repeat(64)}` } })).status()).toBe(401);
+  expect(await (await request.get("/", { headers: { cookie: `place-compass-key=${"0".repeat(64)}` } })).text()).toContain("This test version is locked");
   expect((await request.get("/lock/open-door.mp4", { headers: { range: "bytes=0-99" } })).status()).toBe(206);
+});
+
+test("icons and the share image load without the password", async ({ page, request }) => {
+  await page.goto("/places/flynn");
+  const image = await page.locator('meta[property="og:image"]').getAttribute("content");
+  expect(image).toMatch(/^https:/);
+  const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+  expect(icons).toHaveLength(4);
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  for (const path of [new URL(image!).pathname, ...icons, ...manifest.icons.map((icon: { src: string }) => icon.src)]) {
+    const answer = await request.get(path);
+    expect(answer.status(), path).toBe(200);
+    expect(answer.headers()["content-type"], path).not.toContain("text/html");
+  }
 });
 
 test("the password opens the page people came for, and stays open", async ({ page }) => {

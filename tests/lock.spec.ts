@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
+import { lockScreen } from "../src/lib/lockScreen";
 import { test } from "./offline";
 
 test.use({ baseURL: "http://localhost:3108" });
@@ -75,4 +76,14 @@ test("the animation can be paused, and waits for people who want less motion", a
   await page.reload();
   await expect(page.getByRole("button", { name: "Play animation" })).toBeVisible();
   expect(await page.locator("video").evaluate((v: HTMLVideoElement) => [v.paused, v.currentTime, !!v.poster])).toEqual([true, 0, true]);
+});
+
+// Only Vercel counts tries, so this checks the page that people see then.
+test("after too many tries, the page says how long to wait", async ({ page }) => {
+  await page.route("**/too-many", (route) => route.fulfill({ status: 429, contentType: "text/html; charset=utf-8", body: lockScreen("tooMany") }));
+  await page.goto("/too-many");
+  await expect(page).toHaveTitle(/^Error: too many tries/);
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAccessibleDescription(/Wait 10 minutes/);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
 });

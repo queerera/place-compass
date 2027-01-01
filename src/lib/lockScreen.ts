@@ -1,17 +1,22 @@
 import { DESCRIPTION, SITE } from "@/lib/site";
 
+const PROBLEMS = {
+  wrong: { title: "wrong password", text: "That password isn’t right. Check it and try again." },
+  tooMany: { title: "too many tries", text: "Too many tries from this internet connection. Wait 10 minutes, then try again." },
+};
+
 /**
  * The page people see until they enter the password. It is one plain page, so
  * none of the app has to load first, and the form works without JavaScript.
  */
-export const lockScreen = (wrong: boolean) => `<!DOCTYPE html>
+export const lockScreen = (problem?: keyof typeof PROBLEMS) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#eff4f2">
-<title>${wrong ? "Error: wrong password" : "Enter the password"} | Place Compass</title>
+<title>${problem ? `Error: ${PROBLEMS[problem].title}` : "Enter the password"} | Place Compass</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-icon.png">
@@ -59,14 +64,14 @@ button:hover { background: #08322d; }
 <body>
 <main>
   <div class="film">
-    <video id="film" src="/lock/open-door.mp4" poster="/lock/open-door.png" width="720" height="754" muted playsinline preload="${wrong ? "none" : "auto"}" role="img" aria-label="Place Compass logo: a compass needle in an open doorway. Know before you go."></video>
+    <video id="film" src="/lock/open-door.mp4" poster="/lock/open-door.png" width="720" height="754" muted playsinline preload="${problem ? "none" : "auto"}" role="img" aria-label="Place Compass logo: a compass needle in an open doorway. Know before you go."></video>
     <button type="button" id="play" aria-label="Play animation" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></button>
   </div>
   <h1>This test version is locked</h1>
   <form method="post">
     <label for="password">Password</label>
-    ${wrong ? `<p class="error" id="error">That password isn’t right. Check it and try again.</p>` : ""}
-    <input id="password" name="password" type="password" required autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"${wrong ? ` aria-invalid="true" aria-describedby="error" autofocus` : ""}>
+    ${problem ? `<p class="error" id="error">${PROBLEMS[problem].text}</p>` : ""}
+    <input id="password" name="password" type="password" required autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"${problem ? ` aria-invalid="true" aria-describedby="error" autofocus` : ""}>
     <label class="show" id="show" hidden><input type="checkbox">Show password</label>
     <button>Open Place Compass</button>
   </form>
@@ -84,7 +89,7 @@ button:hover { background: #08322d; }
   for (const change of ["play", "pause", "ended"]) film.addEventListener(change, label);
   play.addEventListener("click", () => film.paused ? start() : film.pause());
   play.hidden = show.hidden = false;
-  if (${!wrong} && !matchMedia("(prefers-reduced-motion: reduce)").matches) start();
+  if (${!problem} && !matchMedia("(prefers-reduced-motion: reduce)").matches) start();
   show.firstChild.addEventListener("change", (event) => { password.type = event.target.checked ? "text" : "password"; });
   password.form.addEventListener("submit", () => { password.type = "password"; });
 })();

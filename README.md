@@ -28,6 +28,8 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 
 While the app is being tested, one shared password opens it. It is kept only in the `APP_PASSWORD` environment variable in Vercel. After changing it there, redeploy; everyone then has to enter the new one. Without the variable, the app is open on your own computer and stays locked on Vercel. To take the lock off for good, delete `src/proxy.ts`, `src/lib/lockScreen.ts`, `tests/lock.spec.ts` and `public/lock`, and the lines about them in `playwright.config.ts` and `scripts/copy-map-worker.mjs`.
 
+One internet connection gets 20 tries in 10 minutes, right or wrong. Vercel’s firewall counts them with the rule “Lock screen password tries”; without that rule, or off Vercel, nothing is counted. When you take the lock off, delete the rule and the `@vercel/firewall` package too.
+
 The lock covers everything this app serves. It does not cover this public repository or the database, which anyone can read with the key in `src/lib/listed.ts`.
 
 ## How it is built

@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as LibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { lastSpot, setLastSpot, START, type Bounds, type Spot } from "@/lib/listed";
+import { lastSpot, metersFrom, setLastSpot, START, type Bounds, type Spot } from "@/lib/listed";
 import { osmPin, type Place } from "@/lib/places";
 import { createMap } from "./createMap";
 import { Icon } from "./Icon";
@@ -19,6 +19,8 @@ const QUIET_MOST = 120;
 const FACT_SIZE = 46;
 /** From this zoom, about a town across, places with facts from OpenStreetMap can appear. */
 const FACT_ZOOM = 12;
+/** How many matches the map moves to show. A search finds at most 40 at a time. */
+const NEAREST = 40;
 /** From this zoom, about four blocks across on a phone, every place from public maps can appear. */
 const CLOSE_ZOOM = 16;
 /** What the map shows: its middle, and its edges once it is close enough for every place. */
@@ -76,7 +78,7 @@ function quietPins(map: LibreMap, quiet: Place[], groups: Group[], selectedId: s
   return shown;
 }
 
-export function PlaceMap({ places, facts, quiet, narrowed, fitKey, problem, selectedId, onSelect, onBackground, onView, describe }: {
+export function PlaceMap({ places, facts, quiet, narrowed, from, fitKey, problem, selectedId, onSelect, onBackground, onView, describe }: {
   /** Places people have added something to. They stand out, and groups count only these. */
   places: Place[];
   /** Places only OpenStreetMap has access facts for. Their pins show the facts with a dashed outline. Groups leave them out. */
@@ -85,6 +87,8 @@ export function PlaceMap({ places, facts, quiet, narrowed, fitKey, problem, sele
   quiet: Place[];
   /** Someone searched or filtered, so matches show at any zoom. */
   narrowed: boolean;
+  /** Where the search or filter began. The map shows the matches nearest to it. */
+  from: Spot;
   /** The map moves to fit its places when this changes. */
   fitKey: string;
   /** Shown when some places are missing. */
@@ -177,6 +181,13 @@ export function PlaceMap({ places, facts, quiet, narrowed, fitKey, problem, sele
     }
   });
 
+  /** Filters can match thousands of places all over New England, so go to the nearest ones. */
+  const nearest = useCallback((list: Place[]) => {
+    if (list.length <= NEAREST) return list;
+    const away = (p: Place) => metersFrom(from, p);
+    return [...list].sort((a, b) => away(a) - away(b)).slice(0, NEAREST);
+  }, [from]);
+
   const fit = useCallback((list: Place[]) => {
     if (!map || !list.length) return;
     // Leave room for the search box, which floats over the map on phones.
@@ -193,8 +204,8 @@ export function PlaceMap({ places, facts, quiet, narrowed, fitKey, problem, sele
   useEffect(() => {
     if (!map || fitKey === lastKey.current) return;
     lastKey.current = fitKey;
-    if (narrowed) fit(latest.current.wide);
-  }, [map, fitKey, fit, narrowed]);
+    if (narrowed) fit(nearest(latest.current.wide));
+  }, [map, fitKey, fit, nearest, narrowed]);
 
   // Move a chosen pin out from under the card or the search box.
   useEffect(() => {
@@ -251,7 +262,7 @@ export function PlaceMap({ places, facts, quiet, narrowed, fitKey, problem, sele
         </ul>,
         map.getCanvasContainer(),
       )}
-      {map && !selectedId && (problem || (!close && !narrowed)) && <p className="map-hint">{problem ?? "Zoom in to see more places"}</p>}
+      {map && !selectedId && (problem || (!close && (!narrowed || facts.length > small.length))) && <p className="map-hint">{problem ?? "Zoom in to see more places"}</p>}
       {map && (
         <div className="map-buttons">
           <button type="button" aria-label="Zoom in" onClick={() => map.zoomIn()}><Icon name="plus" /></button>

@@ -7,7 +7,7 @@ export type AnswerValue = Answer | "not_set";
 export const ANSWER_LABELS: Record<AnswerValue, string> = {
   yes: "Yes",
   no: "No",
-  sometimes: "Sometimes",
+  sometimes: "Varies",
   unsure: "Unsure",
   not_set: "Not answered yet",
 };
@@ -21,13 +21,13 @@ export const QUESTIONS = [
     key: "step_free_entrance",
     label: "Step-free entrance",
     ask: "Can you get in without a step?",
-    help: "A ramp or level entrance counts. If only a side door is step-free, choose Sometimes.",
+    help: "A ramp or level entrance counts. If only a side door is step-free, choose Varies.",
   },
   {
     key: "stair_free_internal",
     label: "Stair-free inside",
     ask: "Can you get around inside without stairs?",
-    help: "If some floors or rooms need stairs, choose Sometimes.",
+    help: "If some floors or rooms need stairs, choose Varies.",
   },
   {
     key: "has_restrooms",

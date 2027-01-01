@@ -8,7 +8,7 @@ import { PlaceList } from "@/components/PlaceList";
 import { lastSpot, metersFrom, useNearby, usePlacesIn, useSearch } from "@/lib/listed";
 import { useOsmPins } from "@/lib/osmFacts";
 import { useAllPhotos } from "@/lib/photos";
-import { describeOsm, hasAnswers, osmPin, OWN_ID, sameSpot, searchPlaces, type Place } from "@/lib/places";
+import { describeOsm, hasAnswers, osmPin, OWN_ID, sameSpot, searchPlaces, shownAnswers, type Place } from "@/lib/places";
 import { ANSWER_LABELS, CARD_QUESTIONS, type QuestionKey } from "@/lib/questions";
 import { isEnriched, useKnown, withPlaces } from "@/lib/store";
 import { FilterSheet } from "./FilterSheet";
@@ -21,7 +21,7 @@ const describe = (p: Place) =>
 export function Explore() {
   const { places, needs, prefs, shared } = useKnown();
   const photos = useAllPhotos();
-  const osm = useOsmPins();
+  const { pins: osm, status: osmStatus } = useOsmPins();
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<QuestionKey[]>([]);
   const [useNeeds, setUseNeeds] = useState(false);
@@ -31,7 +31,7 @@ export function Explore() {
   const [selectedId, setSelectedId] = useState<string>();
   const mapArea = useRef<HTMLElement>(null);
   const [looking, setLooking] = useState<View>(() => ({ middle: lastSpot() }));
-  // A search keeps measuring from where it began, although the map moves to show what it found.
+  // A search or filter keeps measuring from where it began, although the map moves to show what it found.
   const [searchFrom, setSearchFrom] = useState(looking.middle);
   const settled = useRef(""); // The search whose card was already opened or closed.
   const search = (text: string) => {
@@ -43,19 +43,25 @@ export function Explore() {
   const wanted = new Set([...filters, ...(useNeeds ? needs : [])]);
   const wantedKey = [...wanted].join(" ");
   const typed = query.trim().length >= 2 ? query.trim() : "";
-  // Unknown places have no answers, so a filter only needs the places people have checked.
+  // Unknown places have no answers, so a filter only needs the places people or OpenStreetMap say something about.
   const found = useSearch(wantedKey ? "" : typed, searchFrom);
   const inView = usePlacesIn(typed || wantedKey ? undefined : looking.close);
   const nearby = useNearby(looking.middle);
-  const status = wantedKey ? shared : typed ? found.status : inView.status === "failed" ? "failed" : nearby.status;
+  const status = wantedKey ? (osmStatus === "ready" ? shared : osmStatus) : typed ? found.status : inView.status === "failed" ? "failed" : nearby.status;
   const failed = status === "failed" || shared === "failed";
   const plain = useMemo(() => {
-    if (wantedKey) return searchPlaces(places, typed).filter((p) => wantedKey.split(" ").every((key) => p.answers[key] === "yes"));
+    if (wantedKey) {
+      const known = places.map((p) => ({ ...p, osm: osm.get(p.id)?.osm }));
+      const match = searchPlaces(withPlaces(known, [...osm.values()]), typed).filter((p) => { const says = shownAnswers(p); return wantedKey.split(" ").every((key) => says[key] === "yes"); });
+      // Checked places first, and then the nearest.
+      const away = new Map(match.map((p) => [p, metersFrom(searchFrom, p)]));
+      return match.sort((a, b) => Number(!hasAnswers(a)) - Number(!hasAnswers(b)) || away.get(a)! - away.get(b)!);
+    }
     if (typed) return withPlaces(searchPlaces(places, typed), found.places);
     const { middle } = looking;
     const away = new Map(withPlaces(places, inView.places, nearby.places).map((p) => [p, metersFrom(middle, p)]));
     return [...away.keys()].sort((a, b) => away.get(a)! - away.get(b)!);
-  }, [places, typed, wantedKey, found.places, inView.places, nearby.places, looking]);
+  }, [places, typed, wantedKey, found.places, inView.places, nearby.places, looking, osm, searchFrom]);
   const shown = useMemo(() => plain.map((p) => { const says = osm.get(p.id)?.osm; return says ? { ...p, osm: says } : p; }), [plain, osm]);
   // The database's count has every public-map place, but not the ones added on this device.
   const total = typed && !wantedKey ? Math.max(shown.length, found.total + shown.filter((p) => OWN_ID.test(p.id)).length) : shown.length;
@@ -69,6 +75,7 @@ export function Explore() {
   // Places OpenStreetMap has access facts for, all of New England, or only the matches of a search.
   const facts = useMemo(() => (typed || wantedKey ? quiet.filter((p) => p.osm) : [...osm.values()].filter((p) => !standingIds.has(p.id))), [typed, wantedKey, quiet, osm, standingIds]);
   const narrowed = Boolean(typed || wantedKey);
+  const unchecked = wantedKey ? shown.filter((p) => osmPin(p)).length : 0;
   const selected = shown.find((p) => p.id === selectedId) ?? facts.find((p) => p.id === selectedId);
   const active = filters.length + (useNeeds && needs.length ? 1 : 0);
 
@@ -79,6 +86,11 @@ export function Explore() {
     settled.current = typed;
     setSelectedId(onlyId);
   }, [typed, onlyId]);
+  const openFilters = () => {
+    // The map moves with every box someone checks, so remember where they were.
+    if (!narrowed) setSearchFrom(looking.middle);
+    setFiltering(true);
+  };
   const clearFilters = () => {
     setFilters([]);
     setUseNeeds(false);
@@ -99,8 +111,9 @@ export function Explore() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const notChecked = unchecked ? `. ${unchecked === total ? (total === 1 ? "Not" : "None") : `${unchecked.toLocaleString("en-US")} not`} checked here` : "";
   const many = `${total.toLocaleString("en-US")} ${total === 1 ? "place" : "places"}`;
-  const count = status === "loading" && (typed || shown.length === 0) ? "Loading places…" : typed ? `${many} for “${typed}”` : wantedKey ? `${many} with what you need` : `${many} around here`;
+  const count = status === "loading" && (typed || shown.length === 0) ? "Loading places…" : typed ? `${many} for “${typed}”${notChecked}` : wantedKey ? `${many} with what you need${notChecked}` : `${many} around here`;
 
   const nothing = (
     <div className="empty">
@@ -120,7 +133,7 @@ export function Explore() {
             <span className="sr-only">Search places</span>
             <input type="search" placeholder="Search places" value={query} onChange={(e) => search(e.target.value)} />
           </label>
-          <button type="button" className="filter-button" aria-haspopup="dialog" aria-label={active ? `Filters, ${active} on` : "Filters"} onClick={() => setFiltering(true)}>
+          <button type="button" className="filter-button" aria-haspopup="dialog" aria-label={active ? `Filters, ${active} on` : "Filters"} onClick={openFilters}>
             <Icon name="tune" size={26} />
             {active > 0 && <span className="filter-count" aria-hidden="true">{active}</span>}
           </button>
@@ -140,7 +153,7 @@ export function Explore() {
 
       <section ref={mapArea} className="explore-map" aria-label="Map">
         <PlaceMap
-          places={standing} facts={facts} quiet={quiet} narrowed={narrowed} fitKey={`${wantedKey ? typed : found.query}|${wantedKey}`}
+          places={standing} facts={facts} quiet={quiet} narrowed={narrowed} from={searchFrom} fitKey={`${wantedKey ? typed : found.query}|${wantedKey && osmStatus !== "loading" ? wantedKey : ""}`}
           problem={failed ? "Places from public maps couldn’t be loaded" : undefined}
           selectedId={selected?.id} onView={setLooking} onSelect={setSelectedId} onBackground={selected ? closeCard : undefined} describe={describe}
         />
@@ -154,7 +167,7 @@ export function Explore() {
       </section>
 
       <FilterSheet
-        open={filtering} onClose={() => setFiltering(false)} count={total}
+        open={filtering} onClose={() => setFiltering(false)} count={total} unchecked={unchecked}
         filters={filters} onFlip={(key) => setFilters((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]))}
         hasNeeds={needs.length > 0} useNeeds={useNeeds} onUseNeeds={() => setUseNeeds(!useNeeds)} onClear={clearFilters}
       />

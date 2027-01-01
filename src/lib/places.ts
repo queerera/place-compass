@@ -148,10 +148,7 @@ export const sameSpot = (place: Place, places: readonly Place[]) =>
  */
 export function pinSrc(place: Place): string {
   const osm = osmPin(place);
-  const a: Answers = osm ? {
-    step_free_entrance: osm.wheelchair, has_restrooms: osm.restroom ? "yes" : undefined,
-    accessible_restroom: osm.accessible ? "yes" : undefined, all_gender_restrooms: osm.allGender ? "yes" : undefined,
-  } : place.answers;
+  const a = shownAnswers(place);
   const shape =
     a.step_free_entrance === "yes" ? "step-free"
     : a.step_free_entrance === "sometimes" ? "sometimes"
@@ -168,6 +165,15 @@ export function pinSrc(place: Place): string {
 
 /** OpenStreetMap's facts for the pin. People's answers replace all of them, so a pin never mixes the two. */
 export const osmPin = (place: Place) => (hasAnswers(place) ? undefined : place.osm);
+
+/** What pins and filters go by: people's answers, or else OpenStreetMap's facts. "Stair-free inside" has no match there. */
+export function shownAnswers(place: Place): Answers {
+  const osm = osmPin(place);
+  return osm ? {
+    step_free_entrance: osm.wheelchair, has_restrooms: osm.restroom ? "yes" : undefined,
+    accessible_restroom: osm.accessible ? "yes" : undefined, all_gender_restrooms: osm.allGender ? "yes" : undefined,
+  } : place.answers;
+}
 
 /** The same facts in words. */
 export const describeOsm = ({ wheelchair, restroom, accessible, allGender }: OsmPin) =>

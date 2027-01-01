@@ -1,3 +1,50 @@
-<h2>Your Place Compass code</h2>
-<p style="font-size:28px"><strong>{{ .Token }}</strong></p>
-<p>Type it into Place Compass to sign in. If you didn't ask for this, you can ignore this email.</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Your Place Compass code</title>
+<style>
+@media (prefers-color-scheme: dark) {
+  .back { background: #08322d !important; }
+  .card { background: #1b1f27 !important; }
+  .code { background: #0e4a43 !important; color: #ffffff !important; }
+  .text, .text a { color: #ffffff !important; }
+  .foot, .foot a { color: #d3e5df !important; }
+}
+</style>
+</head>
+<body class="back" style="margin:0;padding:0;background:#eff4f2;">
+<table role="presentation" class="back" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eff4f2;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;font-family:'Atkinson Hyperlegible Next',Verdana,Arial,sans-serif;">
+<tr><td bgcolor="#0e4a43" style="background:#0e4a43;border-radius:16px 16px 0 0;padding:16px 24px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding-right:10px;"><img src="https://www.placecompass.org/icons/app-192.png" width="56" height="56" alt="" style="display:block;border:0;"></td>
+<td style="color:#ffffff;font-size:24px;line-height:30px;font-weight:bold;">Place Compass</td>
+</tr></table>
+</td></tr>
+<tr><td class="card" bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 16px 16px;padding:28px 24px;">
+<h1 class="text" style="margin:0 0 12px;color:#1b1f27;font-size:24px;line-height:30px;">Your sign-in code</h1>
+<p class="text" style="margin:0 0 20px;color:#1b1f27;font-size:17px;line-height:25px;">Type this code into Place Compass to sign in.</p>
+<p class="code" style="margin:0 0 20px;padding:18px 8px;background:#d3e5df;border-radius:14px;color:#08322d;font-size:34px;line-height:40px;font-weight:bold;letter-spacing:4px;text-align:center;">{{ .Token }}</p>
+<p class="text" style="margin:0 0 12px;color:#1b1f27;font-size:17px;line-height:25px;">It works once and expires soon. Don’t share it with anyone.</p>
+<p class="text" style="margin:0;color:#1b1f27;font-size:17px;line-height:25px;">Didn’t ask for a code? You can ignore this email.</p>
+</td></tr>
+<tr><td class="foot" align="center" style="padding:20px 12px 0;color:#4a5261;font-size:16px;line-height:32px;">
+<a href="https://www.placecompass.org/about" style="color:#0e4a43;white-space:nowrap;">About</a> &nbsp;
+<a href="https://www.placecompass.org/terms" style="color:#0e4a43;white-space:nowrap;">Terms</a> &nbsp;
+<a href="https://www.placecompass.org/privacy" style="color:#0e4a43;white-space:nowrap;">Privacy</a> &nbsp;
+<a href="https://www.placecompass.org/accessibility" style="color:#0e4a43;white-space:nowrap;">Accessibility</a> &nbsp;
+<a href="https://www.placecompass.org/guidelines" style="color:#0e4a43;white-space:nowrap;">Community guidelines</a> &nbsp;
+<a href="https://www.placecompass.org/submissions" style="color:#0e4a43;white-space:nowrap;">Submissions</a> &nbsp;
+<a href="https://www.placecompass.org/copyright" style="color:#0e4a43;white-space:nowrap;">Copyright</a>
+<br>Place Compass is a <a href="https://queerera.org" style="color:#0e4a43;">Queer Era</a> project.
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

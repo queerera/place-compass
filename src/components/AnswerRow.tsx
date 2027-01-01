@@ -1,25 +1,22 @@
 import { ANSWER_LABELS, type AnswerValue } from "@/lib/questions";
 
-const CIRCLE = "M14 2A12 12 0 1 0 14 26A12 12 0 1 0 14 2Z";
-const UNKNOWN = {
-  shape: CIRCLE, fill: "#EEF0F3", stroke: "#5B6472", dash: "4 3",
-  sign: "M10.8 11.2A3.2 3.2 0 1 1 15.6 14C14.4 14.7 14 15.2 14 16.4M14 19.9V20.1", ink: "#4A5261",
-};
-/** Same shapes as the map pins, so an answer reads the same everywhere. */
-const MARKS: Record<AnswerValue, typeof UNKNOWN> = {
-  yes: { shape: CIRCLE, fill: "#0B4F9E", stroke: "#0B4F9E", dash: "0", sign: "M8.5 14.5L12.5 18.5L20 10.5", ink: "#FFFFFF" },
-  sometimes: { shape: "M14 1.5L26.5 14L14 26.5L1.5 14Z", fill: "#FFB31A", stroke: "#1B1F27", dash: "0", sign: "M8.5 15.2C10.5 11.5 12.5 12 14 14S17.5 16.5 19.5 12.8", ink: "#1B1F27" },
-  no: { shape: "M3 5Q3 3 5 3H23Q25 3 25 5V23Q25 25 23 25H5Q3 25 3 23Z", fill: "#FFFFFF", stroke: "#1B1F27", dash: "0", sign: "M9.5 9.5L18.5 18.5M18.5 9.5L9.5 18.5", ink: "#1B1F27" },
-  unsure: UNKNOWN,
-  not_set: { ...UNKNOWN, sign: "" },
+interface Mark { fill: string; stroke: string; dash?: string; sign?: string; ink?: string }
+/** The same icons as Queer Era's (AnswerMark.jsx in queer-era-app). The red is as bright as the blue. Change both together. */
+const MARKS: Record<AnswerValue, Mark> = {
+  yes: { fill: "#0B4F9E", stroke: "#0B4F9E", sign: "M8.5 14.5L12.5 18.5L20 10.5", ink: "#FFFFFF" },
+  no: { fill: "#A11515", stroke: "#A11515", sign: "M9.5 9.5L18.5 18.5M18.5 9.5L9.5 18.5", ink: "#FFFFFF" },
+  sometimes: { fill: "#FFB31A", stroke: "#FFB31A", sign: "M8 15.4C10.2 11.2 12.4 11.8 14 14S17.8 16.8 20 12.6", ink: "#1B1F27" },
+  unsure: { fill: "#EEF0F3", stroke: "#5B6472", dash: "4 3", sign: "M10.8 11.2A3.2 3.2 0 1 1 15.6 14C14.4 14.7 14 15.2 14 16.4M14 19.9V20.1", ink: "#4A5261" },
+  not_set: { fill: "none", stroke: "#5B6472", dash: "4 3" },
 };
 
+/** Each answer has its own sign, so none relies on color. Always put the answer in words beside it. */
 export function AnswerMark({ value, size = 26 }: { value: AnswerValue; size?: number }) {
-  const m = MARKS[value];
+  const { fill, stroke, dash, sign, ink } = MARKS[value];
   return (
     <svg viewBox="0 0 28 28" width={size} height={size} aria-hidden="true" className="icon">
-      <path d={m.shape} fill={m.fill} stroke={m.stroke} strokeWidth="2" strokeDasharray={m.dash} strokeLinejoin="round" />
-      <path d={m.sign} fill="none" stroke={m.ink} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="14" cy="14" r="12.5" fill={fill} stroke={stroke} strokeWidth="2" strokeDasharray={dash} />
+      {sign && <path d={sign} fill="none" stroke={ink} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
   );
 }

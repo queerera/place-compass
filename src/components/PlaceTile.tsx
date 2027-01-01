@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { showDay } from "@/lib/dates";
 import { usePhotos } from "@/lib/photos";
-import { answerSummary, categoriesOf, fullAddress, lastVerified, type Place } from "@/lib/places";
+import { answerSummary, categoriesOf, describeOsm, fullAddress, lastVerified, osmPin, type Place } from "@/lib/places";
 import { CategoryPills } from "./CategoryPills";
 import { Icon } from "./Icon";
 import { PhotoView } from "./PhotoView";
@@ -20,6 +20,7 @@ export function PlaceArt({ place }: { place: Place }) {
 /** One place in a list. The layout follows Queer Era's place cards. */
 export function PlaceTile({ place, children }: { place: Place; children?: React.ReactNode }) {
   const verified = lastVerified(place);
+  const osm = osmPin(place);
   return (
     <li className="tile">
       <PlaceArt place={place} />
@@ -28,6 +29,7 @@ export function PlaceTile({ place, children }: { place: Place; children?: React.
         <p className="with-icon quiet"><Icon name="pin" size={18} />{fullAddress(place)}</p>
         {place.own?.description && <p className="two-lines">{place.own.description}</p>}
         <p>{answerSummary(place)}{verified && <><br />Last verified {showDay(verified)}</>}</p>
+        {osm && <p><strong>Not checked here.</strong> OpenStreetMap says: {describeOsm(osm)}</p>}
         {children}
         <CategoryPills categories={categoriesOf(place)} max={2} />
       </div>

@@ -24,8 +24,16 @@ supabase/tests/run.sh   # the database rules, needs Docker
 
 The tests run the main tasks on a phone and a computer screen, and check every page against the WCAG 2.2 AA rules that can be tested automatically. They use the files in `tests/fixtures` instead of the database, so they need no network. That does not replace testing with disabled people.
 
+## The lock screen
+
+While the app is being tested, one shared password opens it. It is kept only in the `APP_PASSWORD` environment variable in Vercel. After changing it there, redeploy; everyone then has to enter the new one. Without the variable, the app is open on your own computer and stays locked on Vercel. To take the lock off for good, delete `src/proxy.ts`, `src/lib/lockScreen.ts`, `tests/lock.spec.ts` and `public/lock`, and the lines about them in `playwright.config.ts` and `scripts/copy-map-worker.mjs`.
+
+The lock covers everything this app serves. It does not cover this public repository or the database, which anyone can read with the key in `src/lib/listed.ts`.
+
 ## How it is built
 
+- `src/proxy.ts`: checks the password before anything is served. `src/lib/lockScreen.ts` is the page it shows.
+- `scripts/build-icons.mjs`: draws the browser tab icon, the home screen icons and the share image from the logo. They load without the password, and locked pages answer 200 instead of 401, so shared links show a preview.
 - `src/data/rubric.json`: all 56 questions, copied from the Queer Era rubric. If a question changes there, change it here too.
 - `src/lib/questions.ts`: the five main questions, used for filters and needs. Their keys are part of the rubric.
 - `src/app/add/PlaceForm.tsx`: the form for new places and for updating a place. Each answer keeps the day it was last verified.
@@ -34,7 +42,7 @@ The tests run the main tasks on a phone and a computer screen, and check every p
 - `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
 - `src/lib/places.ts`: searches places and chooses pin pictures.
 - `src/lib/listed.ts`: the only file that reads from the Place Compass database. It loads the public-map places in view, searches all of New England, and gets single places. They are small dashed pins from zoom 16, are never counted in the numbered groups, and stand out once someone adds answers, notes or photos. A place someone saves or answers is copied to their device, so a new list can’t lose it. The database itself is in `supabase`.
-- `src/lib/osmFacts.ts`: what OpenStreetMap says about access at a place, shown in its own box and on dashed pins. It never changes filters, group counts or badges.
+- `src/lib/osmFacts.ts`: what OpenStreetMap says about access at a place, shown in its own box and on dashed pins. Filters include it, marked as not checked. It never changes group counts or badges.
 - `src/lib/store.ts`: saved places, needs, answers, added places, display name and settings, kept on the device.
 - `src/lib/account.ts`: signing in with an emailed code, through Supabase, and calling the database as that person.
 - `src/lib/share.ts`: shares answers and added places. Everything is kept on the device first, so nothing is lost if sharing fails. Who gave an answer is never public.

@@ -29,7 +29,7 @@ begin
   assert not exists (select from search_places('%%')), 'wildcards are plain text';
   assert not exists (select from search_places('DUPLICATE')), 'replaced places are hidden';
   select * into r from get_place('osm-n5');
-  assert r.checks = '{"answers":{"step_free_entrance":"yes"},"dates":{"step_free_entrance":"2026-12-30","venue_capacity":"2026-12-29"},"capacity":80}', r.checks;
+  assert r.checks = '{"answers":{"step_free_entrance":"yes"},"dates":{"step_free_entrance":"2026-12-30","venue_capacity":"2026-12-29"},"capacity":80,"verified":{},"imported":[]}', r.checks;
   select count(*) into n from community_places_in_view(-180, -90, 180, 90); assert n = 2, 'community places';
   select count(*) into n from map_places_in_view(-73.3, 44.4, -73.1, 44.5); assert n between 100 and 1000, 'in view ' || n;
   assert not exists (select from map_places_in_view(-73.22, 44.47, -73.2, 44.49) where name = 'DUPLICATE'), 'no double pin';

@@ -7,6 +7,10 @@ select 'osm-n' || n, 'Cafe ' || n, 'Cafe', 'cafe', n || ' Main St', 'Burlington'
 from generate_series(1, 200) n;
 insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b'), ('00000000-0000-0000-0000-00000000000c');
 
+-- New members' notes and places wait for review (see admin.sql). Here everyone is known already.
+create function pg_temp.trust() returns trigger language plpgsql as $$ begin new.trusted := true; return new; end $$;
+create trigger trust before insert on members for each row execute function pg_temp.trust();
+
 create function pg_temp.fails(command text, wanted text) returns void language plpgsql as $$
 begin
   begin execute command; exception when others then
@@ -24,7 +28,7 @@ select pg_temp.fails($$select share_place('osm-n1', '{}')$$, 'permission denied'
 select pg_temp.fails($$select my_activity()$$, 'permission denied');
 select pg_temp.fails($$select * from contributions$$, 'permission denied');
 select pg_temp.fails($$select * from members$$, 'permission denied');
-select pg_temp.fails($$select private.undo_member(null)$$, 'permission denied');
+select pg_temp.fails($$select private.log('x', null, null, null)$$, 'permission denied');
 select pg_temp.fails($$insert into place_answers values ('osm-n1', 'elevator', 'yes', null, '2026-12-30')$$, 'permission denied');
 do $$ begin assert shared_places() = '[]'; end $$;
 
@@ -35,7 +39,7 @@ select join_place_compass('2026-12-30');
 select pg_temp.fails($$select * from contributions$$, 'permission denied');
 select pg_temp.fails($$select * from place_creators$$, 'permission denied');
 select pg_temp.fails($$update members set blocked = false$$, 'permission denied');
-select pg_temp.fails($$select private.undo_member(null)$$, 'permission denied');
+select pg_temp.fails($$select private.log('x', null, null, null)$$, 'permission denied');
 select pg_temp.fails($$select share_place('osm-n999', '{"step_free_entrance": {"answer": "yes", "on": "2026-12-20"}}')$$, 'no_place');
 select pg_temp.fails($$select share_place('osm-n1', '{"nonsense": {"answer": "yes", "on": "2026-12-20"}}')$$, 'not_valid');
 select pg_temp.fails($$select share_place('osm-n1', '{"step_free_entrance": {"answer": "maybe", "on": "2026-12-20"}}')$$, 'check');
@@ -112,22 +116,13 @@ do $$ begin
   perform pg_temp.fails($q$select share_place('osm-n150', '{"has_restrooms": {"answer": "yes", "on": "2026-12-20"}}')$q$, 'too_many');
 end $$;
 
--- Undoing one person's work leaves the rest alone, and blocks them.
-reset role;
-select private.undo_member('00000000-0000-0000-0000-00000000000c');
-do $$ begin assert (select count(*) from places) = (select count(*) from places where id = 'osm-n1' or map_place_id is null) and exists (select from places where id = 'osm-n1'), 'undo'; end $$;
-set role authenticated;
-select pg_temp.fails($$select share_place('osm-n1', '{}')$$, 'blocked');
-select join_place_compass('2027-01-01');
-select pg_temp.fails($$select share_place('osm-n1', '{}')$$, 'blocked');
-
 -- Deleting an account keeps the answers, with nobody attached.
 select pg_temp.be('a');
 select delete_my_account();
 select pg_temp.fails($$select share_place('osm-n1', '{}')$$, 'sign_in');
 reset role;
 do $$ begin
-  assert (select count(*) from contributions where member_id is null) = 3, 'kept';
+  assert (select count(*) from contributions where member_id is null and trail is not null) = 3, 'kept';
   assert (select answer from place_answers where place_id = 'osm-n1' and question = 'step_free_entrance') = 'yes';
   assert not exists (select from members where id::text like '%a');
 end $$;

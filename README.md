@@ -48,7 +48,7 @@ The lock covers everything this app serves. It does not cover this public reposi
 - `src/lib/share.ts`: shares answers and added places. Everything is kept on the device first, so nothing is lost if sharing fails. Who gave an answer is never public.
 - `src/components/ReportPlace.tsx`: “Report closed or wrong”. Reports wait in the `reports` table for Queer Era.
 - `src/app/admin`: the admin area for Queer Era's team and local leaders. `src/lib/admin.ts` calls the database, which decides who may do what. How to set it up is in `supabase/README.md`.
-- `src/lib/sharedPhotos.ts`: photos people choose to share. They wait for review in a private storage bucket.
+- `src/lib/sharedPhotos.ts`: photos people choose to share. They show right away, anyone signed in can report one, and admins can hide it. The files are in a private storage bucket.
 - `supabase`: the database. The newest answer to a question is the one shown. Admins block people and undo what they shared at `/admin`.
 - `src/data/skylines.json`: the 27 night skylines on the Community page. Windows are listed from the ground floor up, and light in that order. `src/lib/regions.ts` decides which town shows which one, and which places light it.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre. `mapFile.ts` reads the background map from our own storage, so no other map company learns where people look.

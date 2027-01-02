@@ -131,7 +131,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
     return found;
   };
 
-  /** Send the photos for review, and take back the ones that were removed here. */
+  /** Share the photos, and take back the ones that were removed here. */
   const settlePhotos = async (id: string) => {
     let problem = false;
     for (const gone of stored?.filter((p) => p.sent && !photos.some((other) => other.id === p.id)) ?? []) await takeBackPhoto(gone.sent!).catch(() => { problem = true; });
@@ -207,7 +207,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
           : <p>{name} is saved on this device. Sign in to share it with everyone.</p>}
         {outcome.staysShared && <p>An answer you cleared still shows, because someone else gave it too.</p>}
         {outcome.waits === "note" && <p>Your note shows after someone on our team has looked at it. We do that for each person’s first note.</p>}
-        {Boolean(outcome.sent) && <p>{outcome.sent === 1 ? "Your photo is" : `Your ${outcome.sent} photos are`} sent. {outcome.sent === 1 ? "It shows" : "They show"} after someone on our team has looked at {outcome.sent === 1 ? "it" : "them"}.</p>}
+        {Boolean(outcome.sent) && <p>{outcome.sent === 1 ? "Your photo is" : `Your ${outcome.sent} photos are`} {outcome.waits === "place" ? "sent, and will show with the place." : "shared with everyone."}</p>}
         {outcome.unsent && <p>Not all photo changes reached us. Your photos are still on this device, so you can try again from this place’s form.</p>}
         {outcome.shared && !outcome.sent && !outcome.unsent && unsent.length > 0 && <p>Your photos stay on this device.</p>}
         <div className="button-row">
@@ -403,7 +403,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
       {account.status === "in" && unsent.length > 0 && (
         <>
           <label className="tick"><input type="checkbox" checked={sharePhotos} onChange={(e) => setSharePhotos(e.target.checked)} />Share {unsent.length === 1 ? "this photo" : "these photos"} with everyone</label>
-          <p className="quiet">Someone on our team looks at every photo first. Without the tick, photos stay on this device.</p>
+          <p className="quiet">Shared photos show right away. Without the tick, photos stay on this device.</p>
         </>
       )}
 

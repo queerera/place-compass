@@ -240,7 +240,7 @@ end $$;
 select pg_temp.be('b');
 select pg_temp.fails('select admin_home()', 'staff_only');
 
--- Photos always wait, and storage follows the same rules.
+-- Photos show once the file is there, and storage follows the same rules.
 select pg_temp.be('d');
 do $$ declare it uuid := add_photo('osm-n9', 'The ramp'); begin
   perform set_config('test.photo', it::text, false);
@@ -248,29 +248,58 @@ do $$ declare it uuid := add_photo('osm-n9', 'The ramp'); begin
   perform pg_temp.fails('insert into storage.objects values (''photos'', gen_random_uuid() || ''.jpg'')', 'row-level security');
   assert (select count(*) from storage.objects) = 1, 'the sender sees it';
   assert shared_places('osm-n9') = '[]', 'nothing to show yet';
+  perform pg_temp.fails(format('select photo_arrived(%L)', gen_random_uuid()), 'not_valid');
 end $$;
 select pg_temp.be('c');
-do $$ begin assert (select count(*) from storage.objects) = 0 and (select count(id) from photos) = 0; end $$;
+do $$ begin
+  assert (select count(*) from storage.objects) = 0 and (select count(id) from photos) = 0;
+  perform pg_temp.fails(format('select photo_arrived(%L)', current_setting('test.photo')), 'not_');
+  perform pg_temp.fails(format('select report_photo(%L, ''private'')', current_setting('test.photo')), 'no_place');
+end $$;
 select pg_temp.be('a', 'aal1');
 do $$ begin assert (select count(*) from storage.objects) = 0, 'not without the second step'; end $$;
 select pg_temp.be('a');
 do $$ begin
-  assert (select count(*) from storage.objects) = 1 and jsonb_array_length(admin_photos()) = 1;
-  perform admin_decide_photo(current_setting('test.photo')::uuid, true, null, 'A wooden ramp');
+  assert (select count(*) from storage.objects) = 1 and jsonb_array_length(admin_photos()) = 0;
+end $$;
+select pg_temp.be('d');
+do $$ begin assert photo_arrived(current_setting('test.photo')::uuid) #>> '{photos,0,alt}' = 'The ramp', 'everyone sees it at once'; end $$;
+select pg_temp.be('a');
+do $$ begin
+  assert jsonb_array_length(admin_photos()) = 1;
+  perform admin_describe_photo(current_setting('test.photo')::uuid, 'A wooden ramp');
+  perform pg_temp.fails(format('select admin_describe_photo(%L, '' '')', current_setting('test.photo')), 'not_valid');
 end $$;
 set role anon;
 do $$ begin assert (select count(*) from storage.objects) = 1 and shared_places('osm-n9') #>> '{0,photos,0,alt}' = 'A wooden ramp', shared_places('osm-n9'); end $$;
+do $$ begin perform pg_temp.fails(format('select report_photo(%L, ''private'')', current_setting('test.photo')), 'permission denied'); end $$;
 set role authenticated;
+-- Anyone signed in can report it, and only admins get the report.
+select pg_temp.be('c');
+do $$ declare photo uuid := current_setting('test.photo')::uuid; begin
+  perform report_photo(photo, 'private', 'A face');
+  perform report_photo(photo, 'private');
+  perform report_place('osm-n9', 'private', 'A home');
+  perform pg_temp.fails(format('select report_photo(%L, ''closed'')', photo), 'not_valid');
+  perform pg_temp.fails(format('select report_photo(%L, ''other'')', photo), 'not_valid');
+  perform pg_temp.fails(format('select admin_hide_photo(%L, ''x'')', photo), 'staff_only');
+  perform pg_temp.fails(format('select admin_describe_photo(%L, ''x'')', photo), 'staff_only');
+end $$;
+select pg_temp.be('a');
 do $$ begin
-  perform admin_decide_photo(current_setting('test.photo')::uuid, false, 'A face');
-  assert shared_places('osm-n9') = '[]';
+  assert (select count(*) from jsonb_array_elements(admin_reports()) r where r #>> '{photo,id}' = current_setting('test.photo') and r ->> 'details' = 'A face') = 1, admin_reports();
+  assert (select count(*) from jsonb_array_elements(admin_reports()) r where r ->> 'details' = 'A home' and r -> 'photo' = 'null') = 1, admin_reports();
+  assert exists (select from jsonb_array_elements(admin_place('osm-n9') -> 'reports') r where r #>> '{photo,alt}' = 'A wooden ramp');
+  perform admin_hide_photo(current_setting('test.photo')::uuid, 'A face');
+  assert not exists (select from jsonb_array_elements(admin_reports()) r where r #>> '{photo,id}' = current_setting('test.photo')), 'hiding closes its reports';
+  assert shared_places('osm-n9') = '[]' and jsonb_array_length(admin_photos('hidden')) = 1;
   perform admin_undo(pg_temp.entry('hid_photo'));
   assert jsonb_array_length(shared_places('osm-n9') #> '{0,photos}') = 1;
 end $$;
 
 -- Points: nothing counts until it is confirmed or two weeks old, and hidden things don't.
 select pg_temp.be('d');
-do $$ declare p jsonb := my_points(); begin assert p ->> 'points' = '13' and p ->> 'waiting' = '15', p; end $$;
+do $$ declare p jsonb := my_points(); begin assert p ->> 'points' = '10' and p ->> 'waiting' = '18', p; end $$;
 select pg_temp.be('e');
 do $$ declare p jsonb := my_points(); begin assert p ->> 'points' = '0' and p ->> 'waiting' = '10', p; end $$;
 reset role;

@@ -29,9 +29,9 @@ export function Leaders() {
         <li>10 points for adding a place, or being the first to answer about one</li>
         <li>8 points for checking a place again after a year</li>
         <li>5 points for answering about a place that someone else answered about too</li>
-        <li>3 points for a photo we approve, or a report that led to a fix</li>
+        <li>3 points for a photo you share, or a report that led to a fix</li>
       </ul>
-      <p>Unsure and No earn the same as Yes. Points for answers count once one of them is verified, or after two weeks.</p>
+      <p>Unsure and No earn the same as Yes. Points for answers count once one of them is verified, or after two weeks. Points for photos count after two weeks.</p>
       {account.status === "out" && <><p>Sign in to see your points and to ask.</p><Link href="/sign-in?next=/leaders" className="button">Sign in or join</Link></>}
       {points && (
         <>

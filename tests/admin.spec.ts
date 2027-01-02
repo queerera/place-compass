@@ -29,7 +29,7 @@ async function team(context: BrowserContext, { role = "admin" as "admin" | "lead
   ];
   const log = () => [{ id: 5, at: AT, action: "hid_answer", reason: "Not about this place", undone: state.undone, can_undo: !state.undone, actor: "Member 000000", place: line(first), member: by }];
   const reports = () => [
-    { id: 1, place: line(first), reason: "harmful", details: "It names someone.", at: AT, proposal: null, handled_at: null, outcome: null, note: null, by, handled_by: null },
+    { id: 1, place: line(first), reason: "harmful", details: "It names someone.", at: AT, proposal: null, photo: { id: "f0000000-0000-4000-8000-000000000001", alt: "Front door", credit: "", hidden: false }, handled_at: null, outcome: null, note: null, by, handled_by: null },
     { id: 2, place: line(second), reason: "wrong_details", details: null, at: AT, proposal: { name: "Better Name" }, handled_at: null, outcome: null, note: null, by, handled_by: null },
   ].slice(2 - state.reports);
   const functions: Record<string, (given: any) => unknown> = {
@@ -38,7 +38,7 @@ async function team(context: BrowserContext, { role = "admin" as "admin" | "lead
     my_points: () => ({ points: 45, waiting: 10, confirmed: 3, asked: null, leads: null }),
     ask_to_lead: () => null,
     admin_me: () => role && { role, area: role === "leader" ? "Burlington" : null, ends_on: null, second_step: state.second },
-    admin_home: () => ({ role, area: role === "leader" ? "Burlington" : null, ends_on: role === "leader" ? "2027-12-31" : null, urgent: role === "admin" ? 1 : 0, reports: state.reports, notes: 1, places: 1, photos: 1, requests: 1, conflicts: 50, old: 0 }),
+    admin_home: () => ({ role, area: role === "leader" ? "Burlington" : null, ends_on: role === "leader" ? "2027-12-31" : null, urgent: role === "admin" ? 1 : 0, reports: state.reports, notes: 1, places: 1, requests: 1, conflicts: 50, old: 0 }),
     admin_reports: ({ done }) => (done ? [] : reports()),
     admin_close_report: () => { state.reports--; return null; },
     admin_place: ({ place }) => {
@@ -63,8 +63,9 @@ async function team(context: BrowserContext, { role = "admin" as "admin" | "lead
     admin_undo: () => { state.undone = true; return null; },
     admin_team: () => ({ staff: [{ id: ME, name: "Member 000000", role: "admin", area: null, lon: null, lat: null, km: null, since: AT, ends_on: null }], requests: [{ id: 3, member: SOMEONE, name: by.name, area: "Burlington", about: "I live here.", lon: -73.21, lat: 44.48, at: AT, points: 240, waiting: 0, confirmed: 22 }], ready: [] }),
     admin_set_role: () => null, admin_decline_leader: () => null,
-    admin_photos: () => (state.photo ? [{ id: "f0000000-0000-4000-8000-000000000001", place: line(first), alt: "Front door", credit: "Pat", at: AT, by, hidden: false }] : []),
-    admin_decide_photo: () => { state.photo = false; return null; },
+    admin_photos: ({ kind }) => (kind !== "hidden" && state.photo ? [{ id: "f0000000-0000-4000-8000-000000000001", place: line(first), alt: "Front door", credit: "Pat", at: AT, by, hidden: false }] : []),
+    admin_hide_photo: () => { state.photo = false; return null; },
+    admin_describe_photo: () => null, photo_arrived: () => null, report_photo: () => null,
     admin_exchange: () => ({ matches: 4, log: [] }),
     admin_exchange_match: ({ given: list }) => list.map((g: any, i: number) => ({ ref: g.ref, known: i === 0, place: i < 2 ? line(ROWS[i]) : null, meters: i < 2 ? 12 : null })),
     admin_exchange_import: ({ given: list }) => ({ places: list.length, answers: 2 }),
@@ -205,7 +206,7 @@ test("a place is corrected, closed, merged, hidden and verified", async ({ page,
   expect(last("admin_verify")).toEqual({ place: first[0], question: "step_free_entrance", answer: "no" });
 });
 
-test("notes, places, disagreements and photos are reviewed", async ({ page, context }) => {
+test("notes, places, disagreements and photos are looked after", async ({ page, context }) => {
   const { last } = await team(context);
   await page.goto("/admin?view=review");
   await expect(page.getByText("“Ring the bell for the ramp.”")).toBeVisible();
@@ -221,12 +222,22 @@ test("notes, places, disagreements and photos are reviewed", async ({ page, cont
   await clean(page);
   await page.goto("/admin?view=photos");
   await expect(page.getByRole("img", { name: "Front door" })).toBeVisible();
-  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: "Change the description" }).click();
   await page.getByLabel("Description", { exact: true }).fill("Front door with one step");
   await clean(page);
-  await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText("No photos to review.")).toBeVisible();
-  expect(last("admin_decide_photo")).toMatchObject({ approve: true, alt: "Front door with one step" });
+  await page.getByRole("button", { name: "Save it" }).click();
+  await expect(said(page)).toContainText("Description changed");
+  expect(last("admin_describe_photo")).toMatchObject({ alt: "Front door with one step" });
+  await page.goto("/admin?view=reports");
+  await expect(page.getByText("Photo shows a person")).toHaveCount(0);
+  await expect(page.getByText("Photo is offensive or harmful")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Front door" })).toBeVisible();
+  await page.getByRole("button", { name: "Hide this photo" }).click();
+  await page.getByLabel(/Reason|Why/).fill("It shows a face");
+  await clean(page);
+  await page.getByRole("button", { name: "Hide it" }).click();
+  await expect(said(page)).toContainText("Hidden");
+  expect(last("admin_hide_photo")).toMatchObject({ reason: "It shows a face" });
 });
 
 test("members are found, blocked, hidden and erased", async ({ page, context }) => {
@@ -311,9 +322,10 @@ test("a local leader sees only their part", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "Hide this place" })).toHaveCount(0);
 });
 
-test("everyone sees verified answers, approved photos and where a place went", async ({ page, context }) => {
-  const shared = { id: first[0], name: first[1], type: "Cafe", icon: "cafe", address: first[4], town: "", state: "VT", lon: first[5], lat: first[6], notes: null, gone_on: null, waiting: false, photos: [{ id: "f0000000-0000-4000-8000-000000000002", alt: "Ramp on the left", credit: "Pat" }],
-    checks: { answers: { step_free_entrance: "yes", has_restrooms: "no" }, dates: { step_free_entrance: "2026-12-29", has_restrooms: "2026-11-02" }, capacity: null, verified: { step_free_entrance: "2026-12-30" }, imported: ["has_restrooms"] } };
+const shared = { id: first[0], name: first[1], type: "Cafe", icon: "cafe", address: first[4], town: "", state: "VT", lon: first[5], lat: first[6], notes: null, gone_on: null, waiting: false, photos: [{ id: "f0000000-0000-4000-8000-000000000002", alt: "Ramp on the left", credit: "Pat" }],
+  checks: { answers: { step_free_entrance: "yes", has_restrooms: "no" }, dates: { step_free_entrance: "2026-12-29", has_restrooms: "2026-11-02" }, capacity: null, verified: { step_free_entrance: "2026-12-30" }, imported: ["has_restrooms"] } };
+
+test("everyone sees verified answers, shared photos and where a place went", async ({ page, context }) => {
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
   await context.route(`${DATABASE}shared_places`, (route) => route.fulfill({ status: route.request().method() === "OPTIONS" ? 204 : 200, headers, json: [shared] }));
   await context.route(`${DATABASE}merged_into`, (route) => route.fulfill({ status: route.request().method() === "OPTIONS" ? 204 : 200, headers, json: first[0] }));
@@ -322,6 +334,8 @@ test("everyone sees verified answers, approved photos and where a place went", a
   await expect(page.getByRole("img", { name: "Ramp on the left" })).toBeVisible();
   await expect(page.locator(".answer-row", { hasText: "Step-Free Entrance" }).locator(".verified")).toBeVisible();
   await expect(page.locator(".answer-row", { hasText: "Has Restrooms" })).toContainText("From another list, not checked here");
+  await page.getByRole("button", { name: "Report this photo" }).click();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   await clean(page);
   await page.goto("/places/pc-aaaaaaaa");
   await page.getByRole("link", { name: "Open the page that stayed" }).click();
@@ -330,8 +344,9 @@ test("everyone sees verified answers, approved photos and where a place went", a
 
 test("photos are shared only with a tick, and asking to be a leader works", async ({ page, context }) => {
   const { sent, last } = await team(context, { role: null });
-  await context.route(`${DATABASE}share_place`, (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: null }));
-  await context.route(`${DATABASE}add_photo`, (route) => route.fulfill({ headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: "f0000000-0000-4000-8000-000000000003" }));
+  const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+  await context.route(`${DATABASE}share_place`, (route) => route.fulfill({ headers: open, json: null }));
+  await context.route(`${DATABASE}add_photo`, (route) => route.fulfill({ headers: open, json: "f0000000-0000-4000-8000-000000000003" }));
   await page.goto(`/add?place=${first[0]}`);
   await page.getByLabel("Add photos").setInputFiles("tests/door.png");
   await page.getByLabel("Describe photo 1").fill("The front door");
@@ -340,10 +355,25 @@ test("photos are shared only with a tick, and asking to be a leader works", asyn
   await page.getByRole("checkbox", { name: /This is accurate/ }).check();
   await clean(page);
   await page.getByRole("button", { name: "Share changes" }).click();
-  await expect(page.getByText("Your photo is sent.")).toBeVisible();
+  await expect(page.getByText("Your photo is shared with everyone.")).toBeVisible();
+  expect(last("photo_arrived")).toEqual({ photo: "f0000000-0000-4000-8000-000000000003" });
   expect(last("POST file")).toBe("f0000000-0000-4000-8000-000000000003.jpg");
   await page.goto(`/places/${first[0]}`);
-  await expect(page.getByText("Waiting for review. Others can’t see this photo yet.")).toBeVisible();
+  await expect(page.getByText("Others can’t see this photo.")).toBeVisible();
+  const other = { ...shared, photos: [{ id: "f0000000-0000-4000-8000-000000000002", alt: "Ramp on the left", credit: "Pat" }, { id: "f0000000-0000-4000-8000-000000000003", alt: "The front door", credit: "" }] };
+  await context.route(`${DATABASE}shared_places`, (route) => route.fulfill({ headers: open, json: [other] }));
+  await page.reload();
+  await page.getByRole("button", { name: "Show photo 2: The front door" }).click();
+  await expect(page.getByRole("button", { name: "Report this photo" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show photo 1: Ramp on the left" }).click();
+  await page.getByRole("button", { name: "Report this photo" }).click();
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByLabel("It shows a person, or something private")).toBeFocused();
+  await page.getByLabel("It shows a person, or something private").check();
+  await clean(page);
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Your report about this photo was sent")).toBeVisible();
+  expect(last("report_photo")).toEqual({ photo: "f0000000-0000-4000-8000-000000000002", reason: "private", details: null });
 
   await page.goto("/leaders");
   await expect(page.getByText("45 of 200 points")).toBeVisible();

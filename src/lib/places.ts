@@ -49,7 +49,7 @@ export interface Place extends Check {
   verified?: Partial<Record<string, string>>;
   /** Questions whose answer came from another list. */
   imported?: string[];
-  /** Approved photos that everyone can see. */
+  /** Shared photos that everyone can see. */
   photos?: SharedPhoto[];
   /** The day it closed for good. */
   goneOn?: string;

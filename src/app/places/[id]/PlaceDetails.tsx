@@ -11,14 +11,14 @@ import { IconKey } from "@/components/IconKey";
 import { PhotoView } from "@/components/PhotoView";
 import { Pin } from "@/components/Pin";
 import { SaveButton } from "@/components/SaveButton";
-import { ReportPlace } from "@/components/ReportPlace";
+import { ReportPhoto, ReportPlace } from "@/components/ReportPlace";
 import { ShareButton } from "@/components/ShareButton";
 import { Tip } from "@/components/Tip";
 import { reasonOf, useAccount } from "@/lib/account";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
 import { pinOf, useOsmFacts } from "@/lib/osmFacts";
-import { useMergedInto } from "@/lib/listed";
+import { sharedLoaded, useMergedInto } from "@/lib/listed";
 import { usePhotos } from "@/lib/photos";
 import { useSharedPhoto } from "@/lib/sharedPhotos";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, OWN_ID, type OwnPlace, type Place } from "@/lib/places";
@@ -121,17 +121,17 @@ function Source({ id }: { id: string }) {
   return <p className="quiet">The name and location come from <a href={link}>OpenStreetMap</a>, where anyone can correct them. The place may have moved or closed.</p>;
 }
 
-interface Shot { id: string; alt: string; credit: string; blob?: Blob; /** Who else can see it. */ note?: string }
+interface Shot { id: string; alt: string; credit: string; blob?: Blob; /** Who else can see it. */ note?: string; /** Someone else shared it. */ theirs?: boolean }
 
-/** This person's own photos first, and then the approved ones that everyone sees. */
+/** This person's own photos first, and then the shared ones that everyone sees. */
 function Gallery({ place }: { place: Place }) {
   const mine = usePhotos(place.id);
   const osm = pinOf(useOsmFacts(place.id));
   const [index, setIndex] = useState(0);
-  const approved = place.photos ?? [];
+  const shared = place.photos ?? [];
   const shots: Shot[] = mine ? [
-    ...mine.filter((p) => !approved.some((other) => other.id === p.sent)).map((p) => ({ ...p, note: p.sent ? "Waiting for review. Others can’t see this photo yet." : "This photo is only on this device." })),
-    ...approved,
+    ...mine.filter((p) => !shared.some((other) => other.id === p.sent)).map((p) => ({ ...p, note: p.sent ? (sharedLoaded() ? "Others can’t see this photo." : undefined) : "This photo is only on this device." })),
+    ...shared.map((p) => ({ ...p, theirs: !mine.some((own) => own.sent === p.id) })),
   ] : [];
   const shot = shots[index] ?? shots[0];
   if (!shot) return <div className="hero hero-empty"><Pin place={{ ...place, osm }} size={96} /><p>No photos yet</p></div>;
@@ -149,6 +149,7 @@ function Gallery({ place }: { place: Place }) {
           ))}
         </div>
       )}
+      {shot.theirs && <ReportPhoto key={shot.id} id={shot.id} alt={shot.alt} place={place.id} />}
     </div>
   );
 }

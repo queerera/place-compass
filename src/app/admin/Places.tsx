@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { AnswerMark } from "@/components/AnswerRow";
-import { changeAdmin, REASON_LABELS, useAdmin, when, type AdminPlace, type PlaceFacts, type PlaceLine } from "@/lib/admin";
+import { HidePhoto, ReportedPhoto } from "./Photos";
+import { changeAdmin, reasonLabel, useAdmin, when, type AdminPlace, type PlaceFacts, type PlaceLine } from "@/lib/admin";
 import { showDay, today } from "@/lib/dates";
 import { lastSpot, useSearch } from "@/lib/listed";
 import { fullAddress } from "@/lib/places";
@@ -99,11 +100,12 @@ export function PlacePage({ id }: { id: string }) {
               <ul className="plain items">
                 {p.reports.map((r) => (
                   <li key={r.id} className="item">
-                    <p><strong>{r.proposal ? "Correction from a local leader" : REASON_LABELS[r.reason] ?? r.reason}</strong></p>
+                    <p><strong>{r.proposal ? "Correction from a local leader" : reasonLabel(r)}</strong></p>
+                    {r.photo && <ReportedPhoto photo={r.photo} />}
                     {r.details && <p className="as-typed">{r.details}</p>}
                     {r.proposal && <Proposal change={r.proposal} />}
                     <p className="quiet">Sent {when(r.at)}</p>
-                    <div className="button-row start">{admin && r.proposal && <UseProposal report={{ ...r, place: { id: p.id } }} after={after} />}{(admin || !r.proposal) && <CloseReport id={r.id} after={after} />}</div>
+                    <div className="button-row start">{r.photo && !r.photo.hidden && <HidePhoto id={r.photo.id} after={after} />}{admin && r.proposal && <UseProposal report={{ ...r, place: { id: p.id } }} after={after} />}{(admin || !r.proposal) && <CloseReport id={r.id} after={after} />}</div>
                   </li>
                 ))}
               </ul>

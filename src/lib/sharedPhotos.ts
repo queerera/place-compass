@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { asMember, passOf, Refused } from "./account";
-import { KEY, SUPABASE } from "./listed";
+import { KEY, putShared, SUPABASE, type Row } from "./listed";
 import type { Photo } from "./photos";
 
-/* Photos that people share. They wait for review, and storage gives them out only when the database says so. */
+/* Photos that people share. They show right away, and storage gives them out only while the database says so. */
 
 const FILES = `${SUPABASE}/storage/v1/object`;
 const headersFor = (pass?: string): Record<string, string> => ({ apikey: KEY, ...(pass && { Authorization: `Bearer ${pass}` }) });
 const loaded = new Map<string, Promise<Blob>>();
 
-/** As everyone, or as this person for a photo that isn't approved yet. */
+/** As everyone, or as this person for a photo that others can't see. */
 function loadPhoto(id: string, mine: boolean): Promise<Blob> {
   const key = `${id} ${mine}`;
   const known = loaded.get(key);
@@ -37,15 +37,21 @@ export function useSharedPhoto(id: string | undefined, mine = false): { blob?: B
   return state && state.id === id ? state : { failed: false };
 }
 
-/** Send a photo for review. Gives back the id it has from then on. */
+/** Share a photo with everyone. Gives back the id it has from then on. */
 export async function sendPhoto(place: string, photo: Pick<Photo, "blob" | "alt" | "credit">): Promise<string> {
   const id = await asMember("add_photo", { place, alt: photo.alt, credit: photo.credit.slice(0, 80) || null });
   if (typeof id !== "string") throw new Refused("failed");
   const pass = await passOf();
   const answer = await fetch(`${FILES}/photos/${id}.jpg`, { method: "POST", headers: { ...headersFor(pass), "Content-Type": "image/jpeg" }, body: photo.blob }).catch(() => undefined);
-  if (answer?.ok) return id;
-  await asMember("remove_my_photo", { photo: id }).catch(() => {}); // Nothing waits for a file that never came.
-  throw new Refused("failed");
+  try {
+    if (!answer?.ok) throw new Refused("failed");
+    const row = await asMember("photo_arrived", { photo: id });
+    if (row) putShared(place, row as Row);
+    return id;
+  } catch (error) {
+    await takeBackPhoto(id).catch(() => {}); // Nobody keeps half a photo.
+    throw error;
+  }
 }
 
 /** Take back a photo this person shared. The file goes first, because it can't be removed once its record is gone. */

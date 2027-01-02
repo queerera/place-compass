@@ -13,6 +13,8 @@ export interface Given { id: number; question: string; answer: string | null; ca
 export interface LogLine { id: number; at: string; action: string; reason: string | null; undone: boolean; can_undo: boolean; actor: string; place?: PlaceLine | null; member?: Who | null }
 export interface Report {
   id: number; place: PlaceLine; reason: string; details: string | null; at: string; proposal: Partial<PlaceFacts> | null;
+  /** The photo it is about, when it is about one. */
+  photo?: Pick<AdminPhoto, "id" | "alt" | "credit" | "hidden"> | null;
   handled_at: string | null; outcome: string | null; note: string | null; by: Who | null; handled_by: Who | null;
 }
 export interface PlaceFacts { name: string; type: string; icon: string; address: string; town: string; lon: number; lat: number }
@@ -20,11 +22,11 @@ export interface AdminPlace extends PlaceFacts {
   id: string; state: string; description: string | null; website: string | null; held: boolean; hidden: boolean; gone_on: string | null; merged_into: string | null;
   original: Partial<PlaceFacts> | null; notes: string | null; added_by: Who | null;
   checks: { answers: Record<string, string>; dates: Record<string, string>; verified: Record<string, string>; capacity: number | null };
-  given: Given[]; history: Given[] | null; reports: Pick<Report, "id" | "reason" | "details" | "at" | "proposal">[]; log: LogLine[] | null;
+  given: Given[]; history: Given[] | null; reports: Pick<Report, "id" | "reason" | "details" | "at" | "proposal" | "photo">[]; log: LogLine[] | null;
 }
 export interface Member extends Who { id: string; joined_at: string; blocked: boolean; trusted: boolean; role: "admin" | "leader" | null; area: string | null; answers: number; hidden: number; places: number; reports: number }
 export interface SharedLine { place: PlaceLine; at: string; answers: number; hidden: number }
-export interface Home { role: "admin" | "leader"; area: string | null; ends_on: string | null; urgent: number; reports: number; notes: number; places: number; photos: number; requests: number; conflicts: number; old: number }
+export interface Home { role: "admin" | "leader"; area: string | null; ends_on: string | null; urgent: number; reports: number; notes: number; places: number; requests: number; conflicts: number; old: number }
 export interface WaitingPlace extends PlaceLine { type: string; description: string | null; website: string | null; at: string; note: string | null; by: Who | null }
 export interface ReviewLine { place: PlaceLine; question: string; answer: string | null; capacity: number | null; on: string; verified_on: string | null; given: Given[] | null }
 export interface AdminPhoto { id: string; place: PlaceLine; alt: string; credit: string; at: string; by: Who | null; hidden: boolean }
@@ -79,10 +81,12 @@ export function useAdmin<T>(name: string, given: object = {}): Loaded<T> {
 const LABELS = new Map(RUBRIC.flatMap((section) => section.items.map((item) => [item.key, item.label])));
 export const labelOf = (question: string) => (question === "notes" ? "Notes" : LABELS.get(question) ?? question);
 
-export const REASON_LABELS: Record<string, string> = {
+const REASON_LABELS: Record<string, string> = {
   closed: "Closed for good", moved: "Moved, or the pin is wrong", wrong_details: "Wrong name, address or type", duplicate: "On the map twice",
   private: "A home or private place", harmful: "Untrue, offensive or private information", other: "Something else",
 };
+const PHOTO_REASON_LABELS: Record<string, string> = { private: "Photo shows a person or something private", harmful: "Photo is offensive or harmful", wrong_details: "Photo isn’t of this place", other: "Something else about a photo" };
+export const reasonLabel = (r: Pick<Report, "reason" | "photo">) => (r.photo ? PHOTO_REASON_LABELS : REASON_LABELS)[r.reason] ?? r.reason;
 export const OUTCOMES = [
   { value: "fixed", label: "Fixed it" },
   { value: "no_problem", label: "Checked, nothing was wrong" },
@@ -94,7 +98,7 @@ export const ACTIONS: Record<string, string> = {
   hid_answer: "Hid an answer or note", approved_note: "Approved a note", verified: "Verified an answer", closed_report: "Closed a report",
   blocked_member: "Blocked a member", unblocked_member: "Unblocked a member", undid_work: "Hid everything someone shared", erased_member: "Erased an account and what it shared",
   found_by_email: "Found a member by email", saw_email: "Looked at a member’s email", made_admin: "Made someone an admin", made_leader: "Made someone a local leader", ended_role: "Ended someone’s role", declined_leader: "Declined a leader request",
-  approved_photo: "Approved a photo", hid_photo: "Hid a photo", deleted_photo: "Deleted a photo for good", imported: "Brought in answers from Queer Era", exported: "Made a file for Queer Era", undid: "Undid something",
+  described_photo: "Changed a photo’s description", hid_photo: "Hid a photo", deleted_photo: "Deleted a photo for good", imported: "Brought in answers from Queer Era", exported: "Made a file for Queer Era", undid: "Undid something",
 };
 
 export const when = (at: string) => new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });

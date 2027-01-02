@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
-import { changeAdmin, OUTCOMES, REASON_LABELS, useAdmin, when, type Home as Counts, type LogLine, type PlaceFacts, type Report } from "@/lib/admin";
+import { changeAdmin, OUTCOMES, reasonLabel, useAdmin, when, type Home as Counts, type LogLine, type PlaceFacts, type Report } from "@/lib/admin";
 import { showDay } from "@/lib/dates";
+import { HidePhoto, ReportedPhoto } from "./Photos";
 import { Act, adminLink, By, Empty, Load, LogList, Missing, Pager, PlaceLink, Tabs, useIsAdmin } from "./parts";
 
 export function Home() {
@@ -22,7 +23,6 @@ export function Home() {
           { count: many(d.old, 50), on: d.old, label: d.old === 1 ? "answer over a year old" : "answers over a year old", view: "review&kind=old" },
           ...(d.role === "admin" ? [
             { count: many(d.places, 100), on: d.places, label: d.places === 1 ? "new place to review" : "new places to review", view: "review&kind=places" },
-            { count: many(d.photos, 30), on: d.photos, label: d.photos === 1 ? "photo to review" : "photos to review", view: "photos" },
             { count: String(d.requests), on: d.requests, label: d.requests === 1 ? "person asking to be a local leader" : "people asking to be local leaders", view: "team" },
           ] : []),
         ];
@@ -67,7 +67,8 @@ function ReportItem({ report: r, after }: { report: Report; after: () => void })
   return (
     <>
       <h2><PlaceLink place={r.place} /></h2>
-      <p><span className={`pill ${urgent ? "pill-1" : "pill-4"}`}>{r.proposal ? "Correction from a local leader" : REASON_LABELS[r.reason] ?? r.reason}</span></p>
+      <p><span className={`pill ${urgent ? "pill-1" : "pill-4"}`}>{r.proposal ? "Correction from a local leader" : reasonLabel(r)}</span></p>
+      {r.photo && <ReportedPhoto photo={r.photo} />}
       {r.details && <p className="as-typed">{r.details}</p>}
       {r.proposal && <Proposal change={r.proposal} />}
       <p className="quiet">Sent {when(r.at)}.<By who={r.by} /></p>
@@ -75,6 +76,7 @@ function ReportItem({ report: r, after }: { report: Report; after: () => void })
         <p>{OUTCOMES.find((o) => o.value === r.outcome)?.label ?? r.outcome}{r.note && `: ${r.note}`} <span className="quiet">({when(r.handled_at)}{r.handled_by && `, ${r.handled_by.name}`})</span></p>
       ) : (
         <div className="button-row start">
+          {r.photo && !r.photo.hidden && <HidePhoto id={r.photo.id} after={after} />}
           {r.proposal && <UseProposal report={r} after={after} />}
           <Link className="button secondary small" href={adminLink("place", r.place.id)}>Open the place</Link>
           <CloseReport id={r.id} after={after} />

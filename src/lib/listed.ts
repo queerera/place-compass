@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { parseOwn, record } from "./parse";
-import { LISTED_ID, SHARED_ID, type Place, type PlaceIcon } from "./places";
+import { LISTED_ID, SHARED_ID, type Place, type PlaceIcon, type SharedPhoto } from "./places";
 import type { Answers } from "./questions";
 
 /**
@@ -26,8 +26,11 @@ export interface Row {
   notes?: string | null;
   /** The rest of the form, for a place that a member added. */
   details?: object | null;
-  checks?: { answers?: Answers; dates?: Place["dates"]; capacity?: number | null } | null;
+  checks?: { answers?: Answers; dates?: Place["dates"]; capacity?: number | null; verified?: Place["verified"]; imported?: string[] } | null;
   total?: number;
+  gone_on?: string | null;
+  photos?: SharedPhoto[];
+  waiting?: boolean;
 }
 
 const seen = new Map<string, Place>();
@@ -39,6 +42,7 @@ function toPlace(row: Row): Place {
     id: row.id, name: row.name, type: row.type, icon: row.icon, lon: row.lon, lat: row.lat, listed: LISTED_ID.test(row.id),
     address: [row.address, row.town].filter(Boolean).join(", "), state: row.state ?? undefined,
     answers: row.checks?.answers ?? {}, dates: row.checks?.dates ?? {}, capacity: row.checks?.capacity ?? undefined, notes: row.notes ?? undefined,
+    verified: row.checks?.verified, imported: row.checks?.imported, photos: row.photos ?? seen.get(row.id)?.photos, goneOn: row.gone_on ?? undefined, waiting: row.waiting || undefined,
   };
   // Search results leave out the rest of the form, so what was loaded before stays.
   if (SHARED_ID.test(row.id)) place.own = row.details ? parseOwn({ ...record(row.details), ...row }) : seen.get(row.id)?.own;
@@ -184,16 +188,33 @@ const listeners = new Set<() => void>();
 let shared = WAITING;
 let started = false;
 
-async function loadShared() {
-  if (started) return;
+/** Places this person added that wait for review. Only they get these. */
+let held: Row[] = [];
+export function setHeld(rows: Row[]) {
+  const before = new Set(held.map((row) => row.id));
+  held = rows;
+  shared = { ...shared, places: withHeld(shared.places.filter((p) => !before.has(p.id) || !p.waiting)) };
+  listeners.forEach((listener) => listener());
+}
+const withHeld = (places: Place[]) => [...places, ...held.filter((row) => !places.some((p) => p.id === row.id)).map(toPlace)];
+
+async function loadShared(again = false) {
+  if (started && !again) return;
   started = true;
   try {
-    shared = { places: (await ask("shared_places", {})).map(toPlace), status: "ready" };
+    shared = { places: withHeld((await ask("shared_places", {})).map(toPlace)), status: "ready" };
   } catch {
     started = false;
     shared = { places: [], status: "failed" };
   }
   listeners.forEach((listener) => listener());
+}
+
+/** After staff changed something. What was loaded before may be out of date. */
+export function reloadShared() {
+  squares.clear();
+  seen.clear();
+  return loadShared(true);
 }
 
 export const sharedLoaded = () => shared.status === "ready";
@@ -204,7 +225,7 @@ export function putShared(id: string, row?: Row | null) {
   const others = shared.places.filter((p) => p.id !== id);
   shared = { ...shared, places: row ? [...others, toPlace(row)] : others };
   const before = seen.get(id);
-  if (!row && before) seen.set(id, { ...before, answers: {}, dates: {}, capacity: undefined, notes: undefined });
+  if (!row && before) seen.set(id, { ...before, answers: {}, dates: {}, capacity: undefined, notes: undefined, photos: undefined });
   listeners.forEach((listener) => listener());
 }
 
@@ -218,9 +239,9 @@ export function useShared(): Shared {
   return useSyncExternalStore(subscribe, () => shared, () => WAITING);
 }
 
-/** One place from public maps, for its own page. Leave the id out when the place is already here. */
+/** One place for its own page: from public maps, or one that closed. Leave the id out when the place is already here. */
 export function useListedPlace(id: string | undefined): { place?: Place; status: Status } {
-  const wanted = id && LISTED_ID.test(id) ? id : undefined;
+  const wanted = id && (LISTED_ID.test(id) || SHARED_ID.test(id)) ? id : undefined;
   const [answer, setAnswer] = useState<{ id: string; place?: Place; status: Status }>();
   useEffect(() => {
     if (!wanted || seen.has(wanted)) return;
@@ -234,4 +255,16 @@ export function useListedPlace(id: string | undefined): { place?: Place; status:
   if (!wanted) return { status: "ready" };
   const place = seen.get(wanted);
   return place ? { place, status: "ready" } : answer?.id === wanted ? answer : { status: "loading" };
+}
+
+/** Where a repeated place went, for its old address. */
+export function useMergedInto(id: string | undefined): string | undefined {
+  const [into, setInto] = useState<{ id: string; to?: string }>();
+  useEffect(() => {
+    if (!id) return;
+    let gone = false;
+    ask("merged_into", { place: id }).then((to) => { if (!gone) setInto({ id, to: typeof to === "string" ? to : undefined }); }, () => {});
+    return () => { gone = true; };
+  }, [id]);
+  return into?.id === id ? into?.to : undefined;
 }

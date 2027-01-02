@@ -45,7 +45,19 @@ export interface Place extends Check {
   listed?: boolean;
   /** What OpenStreetMap says, for the pin only. Nobody here has checked it, so it is never an answer. */
   osm?: OsmPin;
+  /** When staff confirmed an answer, or two people agreed on it. */
+  verified?: Partial<Record<string, string>>;
+  /** Questions whose answer came from another list. */
+  imported?: string[];
+  /** Approved photos that everyone can see. */
+  photos?: SharedPhoto[];
+  /** The day it closed for good. */
+  goneOn?: string;
+  /** Added by this person and not reviewed yet, so nobody else sees it. */
+  waiting?: boolean;
 }
+
+export interface SharedPhoto { id: string; alt: string; credit: string }
 
 export interface OsmPin { wheelchair?: Answer; restroom: boolean; accessible: boolean; allGender: boolean }
 

@@ -32,7 +32,7 @@ async function offline(context: BrowserContext) {
   await context.route("https://oznmqvhbyoneewfhnfnu.supabase.co/**", async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
-    if (request.url().startsWith(DATABASE)) return route.fulfill({ headers, json: ANSWERS[request.url().slice(DATABASE.length)](request.postDataJSON()) });
+    if (request.url().startsWith(DATABASE)) return route.fulfill({ headers, json: ANSWERS[request.url().slice(DATABASE.length)]?.(request.postDataJSON()) ?? null });
     const [first, last] = /bytes=(\d+)-(\d+)/.exec(request.headers().range)!.slice(1).map(Number);
     return route.fulfill({ status: 206, headers, body: MAP.subarray(first, last + 1) });
   });

@@ -18,7 +18,9 @@ import { reasonOf, useAccount } from "@/lib/account";
 import { showDay } from "@/lib/dates";
 import { openNow, showHours } from "@/lib/hours";
 import { pinOf, useOsmFacts } from "@/lib/osmFacts";
+import { useMergedInto } from "@/lib/listed";
 import { usePhotos } from "@/lib/photos";
+import { useSharedPhoto } from "@/lib/sharedPhotos";
 import { answerSummary, categoriesOf, fullAddress, hasAnswers, lastVerified, OWN_ID, type OwnPlace, type Place } from "@/lib/places";
 import { ANSWERS, ANSWER_LABELS, QUESTIONS } from "@/lib/questions";
 import { ALIGNMENTS, CAPACITY, DAYS, RUBRIC, SOCIALS } from "@/lib/rubric";
@@ -31,11 +33,13 @@ export function PlaceDetails({ id }: { id: string }) {
   const ready = useReady();
   const account = useAccount();
   const name = place?.name;
+  const into = useMergedInto(!OWN_ID.test(id) && (place ? place.goneOn : listed !== "loading") ? id : undefined);
   useEffect(() => { if (name) document.title = `${name} | Place Compass`; }, [name]);
   if (!place && !OWN_ID.test(id)) {
     return (
       <div className="page">
         <h1>{listed === "loading" ? "Loading…" : listed === "failed" ? "This place couldn’t be loaded" : "This place isn’t on the map anymore"}</h1>
+        {listed !== "loading" && into && <p>It was here twice. <Link href={`/places/${into}`}>Open the page that stayed</Link></p>}
         {listed !== "loading" && <Link href="/" className="button">Find a place</Link>}
       </div>
     );
@@ -63,6 +67,11 @@ export function PlaceDetails({ id }: { id: string }) {
         <SaveButton id={place.id} name={place.name} />
         {!onlyHere && <ShareButton id={place.id} name={place.name} />}
       </div>
+      {place.goneOn && (into
+        ? <div className="panel"><strong>This place was on the map twice</strong><Link href={`/places/${into}`}>Open the page that stayed</Link></div>
+        : <div className="panel"><strong>This place has closed</strong><p>It closed by {showDay(place.goneOn)}, and it’s no longer on the map.</p></div>)}
+      {place.waiting && <div className="panel"><strong>Waiting for review</strong><p>Only you can see this place for now. Someone on our team looks at each person’s first place before everyone sees it.</p></div>}
+      {!place.waiting && account.activity.waitingNotes.includes(id) && <div className="panel"><strong>Your note is waiting for review</strong><p>Others can’t see it yet. Someone on our team looks at each person’s first note.</p></div>}
       <div className="boxes">
         <div className="box">
           <p className="with-icon"><Icon name="pin" size={20} />{fullAddress(place)}</p>
@@ -89,10 +98,11 @@ export function PlaceDetails({ id }: { id: string }) {
       )}
       <AccessBox place={place} />
       <OsmBox id={place.id} />
-      <Link href={`/add?place=${place.id}`} className="button">{hasAnswers(place) ? "Update answers or photos" : "Add answers or photos"}</Link>
+      {!place.goneOn && <Link href={`/add?place=${place.id}`} className="button">{hasAnswers(place) ? "Update answers or photos" : "Add answers or photos"}</Link>}
       {place.listed && <Source id={place.id} />}
       <p className="quiet">Answers come from the community. They are not legal ADA findings.</p>
-      {!onlyHere && <ReportPlace id={place.id} name={place.name} />}
+      {account.activity.role && !onlyHere && <p><Link href={`/admin?view=place&id=${place.id}`}>Open in admin</Link></p>}
+      {!onlyHere && !place.waiting && <ReportPlace id={place.id} name={place.name} />}
       {(onlyHere || account.activity.added.includes(id)) && <RemovePlace id={place.id} name={place.name} />}
     </div>
   );
@@ -111,27 +121,42 @@ function Source({ id }: { id: string }) {
   return <p className="quiet">The name and location come from <a href={link}>OpenStreetMap</a>, where anyone can correct them. The place may have moved or closed.</p>;
 }
 
+interface Shot { id: string; alt: string; credit: string; blob?: Blob; /** Who else can see it. */ note?: string }
+
+/** This person's own photos first, and then the approved ones that everyone sees. */
 function Gallery({ place }: { place: Place }) {
-  const photos = usePhotos(place.id);
+  const mine = usePhotos(place.id);
   const osm = pinOf(useOsmFacts(place.id));
   const [index, setIndex] = useState(0);
-  const photo = photos?.[index] ?? photos?.[0];
-  if (!photo || !photos) return <div className="hero hero-empty"><Pin place={{ ...place, osm }} size={96} /><p>No photos yet</p></div>;
+  const approved = place.photos ?? [];
+  const shots: Shot[] = mine ? [
+    ...mine.filter((p) => !approved.some((other) => other.id === p.sent)).map((p) => ({ ...p, note: p.sent ? "Waiting for review. Others can’t see this photo yet." : "This photo is only on this device." })),
+    ...approved,
+  ] : [];
+  const shot = shots[index] ?? shots[0];
+  if (!shot) return <div className="hero hero-empty"><Pin place={{ ...place, osm }} size={96} /><p>No photos yet</p></div>;
   return (
     <div>
       <figure className="hero">
-        <PhotoView blob={photo.blob} alt={photo.alt} />
-        {photo.credit && <figcaption>Photo: {photo.credit}</figcaption>}
+        <Shown shot={shot} alt={shot.alt} />
+        {shot.credit && <figcaption>Photo: {shot.credit}</figcaption>}
       </figure>
-      {photos.length > 1 && (
+      {shot.note && <p className="quiet">{shot.note}</p>}
+      {shots.length > 1 && (
         <div className="thumbs">
-          {photos.map((p, i) => (
-            <button key={p.id} type="button" aria-pressed={p === photo} aria-label={`Show photo ${i + 1}: ${p.alt}`} onClick={() => setIndex(i)}><PhotoView blob={p.blob} alt="" /></button>
+          {shots.map((s, i) => (
+            <button key={s.id} type="button" aria-pressed={s === shot} aria-label={`Show photo ${i + 1}: ${s.alt}`} onClick={() => setIndex(i)}><Shown shot={s} alt="" /></button>
           ))}
         </div>
       )}
     </div>
   );
+}
+
+function Shown({ shot, alt }: { shot: Shot; alt: string }) {
+  const { blob, failed } = useSharedPhoto(shot.blob ? undefined : shot.id);
+  const picture = shot.blob ?? blob;
+  return picture ? <PhotoView blob={picture} alt={alt} /> : failed && alt ? <p className="photo-missing">This photo couldn’t be loaded: {alt}</p> : null;
 }
 
 function OpenHours({ own }: { own: OwnPlace }) {
@@ -166,7 +191,8 @@ function Links({ own }: { own: OwnPlace }) {
 }
 
 function AccessBox({ place }: { place: Place }) {
-  const verified = lastVerified(place);
+  const checked = lastVerified(place);
+  const verified = Object.keys(place.verified ?? {}).length;
   const has = (key: string) => (key === CAPACITY ? place.capacity !== undefined : place.answers[key] !== undefined);
   return (
     <section className="access" aria-labelledby="access-title">
@@ -174,7 +200,7 @@ function AccessBox({ place }: { place: Place }) {
         <Pin place={place} size={64} />
         <div>
           <h2 id="access-title">Accessibility & Wellbeing</h2>
-          <p>{verified ? <><strong>Last verified {showDay(verified)}</strong><br /></> : <><strong>Not verified yet</strong><br /></>}{answerSummary(place)}</p>
+          <p>{checked ? <><strong>Last checked {showDay(checked)}</strong><br /></> : <><strong>Not checked yet</strong><br /></>}{answerSummary(place)}{verified > 0 && `, ${verified} verified`}</p>
         </div>
       </div>
       <IconKey />
@@ -203,11 +229,13 @@ function AccessBox({ place }: { place: Place }) {
 function AnswerItem({ item, place }: { item: { key: string; label: string; help: string }; place: Place }) {
   const value = place.answers[item.key];
   const day = place.dates[item.key];
+  const verified = place.verified?.[item.key];
+  const imported = !verified && place.imported?.includes(item.key);
   return (
     <li className="answer-row has-tip">
       {value ? <AnswerMark value={value} /> : <span className="number" aria-hidden="true">#</span>}
-      <span className="grow">{item.label}: <strong>{value ? ANSWER_LABELS[value] : place.capacity}</strong></span>
-      <Tip label={item.label}>{item.help}{day && <><br /><strong>Last verified {showDay(day)}</strong></>}</Tip>
+      <span className="grow">{item.label}: <strong>{value ? ANSWER_LABELS[value] : place.capacity}</strong>{verified && <span className="verified"><Icon name="check" size={16} />Verified</span>}{imported && <span className="from-list">From another list, not checked here</span>}</span>
+      <Tip label={item.label}>{item.help}{day && <><br /><strong>Last checked {showDay(day)}</strong></>}{verified && <><br /><strong>Verified {showDay(verified)}</strong>: two people agree, or our team or a local leader confirmed it.</>}</Tip>
     </li>
   );
 }

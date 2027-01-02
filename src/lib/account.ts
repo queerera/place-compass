@@ -2,8 +2,8 @@
 
 import { GoTrueClient, type Session } from "@supabase/auth-js";
 import { useSyncExternalStore } from "react";
-import { KEY, SUPABASE } from "./listed";
-import { parseCheck, record } from "./parse";
+import { KEY, setHeld, SUPABASE, type Row } from "./listed";
+import { parseCheck, record, text } from "./parse";
 import type { Check } from "./places";
 
 /** The date of the terms people agree to when they sign in. Change it when the terms change. */
@@ -11,10 +11,17 @@ const TERMS = "2026-12-30";
 export const MIN_AGE = 13;
 
 /** What this person has shared, from any device. Only they can load it. */
-export interface Activity { added: string[]; checks: Record<string, Check> }
+export interface Activity {
+  added: string[];
+  checks: Record<string, Check>;
+  /** Places whose notes still wait for review. */
+  waitingNotes: string[];
+  /** Set for Queer Era's team and for local leaders. The database checks it again for everything they do. */
+  role?: "admin" | "leader";
+}
 export interface Account { status: "loading" | "out" | "in"; email?: string; activity: Activity }
 
-const NOTHING: Activity = { added: [], checks: {} };
+const NOTHING: Activity = { added: [], checks: {}, waitingNotes: [] };
 const LOADING: Account = { status: "loading", activity: NOTHING };
 let account = LOADING;
 let client: GoTrueClient | undefined;
@@ -29,7 +36,10 @@ function set(next: Account) {
 function changed(session: Session | null) {
   if (session && person === session.user.id) return; // Only a fresh pass for the same person.
   person = session?.user.id;
-  if (!session) return set({ status: "out", activity: NOTHING });
+  if (!session) {
+    setHeld([]);
+    return set({ status: "out", activity: NOTHING });
+  }
   set({ status: "in", email: session.user.email, activity: NOTHING });
   setTimeout(() => loadActivity().catch(() => {}), 0); // Not inside the sign-in library's own lock.
 }
@@ -50,7 +60,7 @@ function auth(): GoTrueClient {
 const REASONS = ["sign_in", "blocked", "too_many", "too_long", "outside", "not_yours", "others_added", "no_place", "not_valid"] as const;
 export type Reason = (typeof REASONS)[number] | "failed";
 export class Refused extends Error {
-  constructor(public reason: Reason) { super(reason); }
+  constructor(public reason: Reason, /** The database's own word for it. */ public said = reason as string) { super(reason); }
 }
 export const reasonOf = (error: unknown): Reason => (error instanceof Refused ? error.reason : "failed");
 
@@ -63,7 +73,7 @@ async function send(name: string, given: object): Promise<unknown> {
   });
   if (answer.ok) return answer.status === 204 ? undefined : answer.json();
   const said = record(await answer.json().catch(() => ({}))).message;
-  throw new Refused(answer.status === 401 ? "sign_in" : REASONS.find((reason) => reason === said) ?? "failed");
+  throw new Refused(answer.status === 401 ? "sign_in" : REASONS.find((reason) => reason === said) ?? "failed", text(said));
 }
 
 const join = () => send("join_place_compass", { terms: TERMS });
@@ -90,7 +100,10 @@ export async function loadActivity() {
   const data = record(await send("my_activity", {}));
   if (who !== person) return;
   const checks = Object.fromEntries(Object.entries(record(data.checks)).map(([id, check]) => [id, parseCheck(check)]));
-  set({ ...account, activity: { added: Array.isArray(data.added) ? data.added.filter((id) => typeof id === "string") : [], checks } });
+  const ids = (value: unknown) => (Array.isArray(value) ? value.filter((id) => typeof id === "string") : []);
+  // Places that wait for review are missing from what everyone sees, so the person who added them gets them here.
+  setHeld(Array.isArray(data.waiting) ? (data.waiting as Row[]) : []);
+  set({ ...account, activity: { added: ids(data.added), checks, waitingNotes: ids(data.waiting_notes), role: data.role === "admin" || data.role === "leader" ? data.role : undefined } });
 }
 
 export type CodeProblem = "email" | "wait" | "code" | "failed";
@@ -116,6 +129,33 @@ export async function signOut() {
 export async function deleteAccount() {
   await send("delete_my_account", {});
   await signOut();
+}
+
+/* The second step for Queer Era's team: an authenticator app. */
+
+/** A short-lived way in to the photo storage as this person. */
+export const passOf = async () => (await auth().getSession()).data.session?.access_token;
+
+export async function authenticator(): Promise<"ready" | "missing"> {
+  const { data, error } = await auth().mfa.listFactors();
+  if (error) throw error;
+  return data.totp.some((factor) => factor.status === "verified") ? "ready" : "missing";
+}
+
+export async function startAuthenticator(): Promise<{ id: string; picture: string; secret: string }> {
+  const { data: found } = await auth().mfa.listFactors();
+  // One that was started and never finished would be in the way.
+  for (const factor of found?.all.filter((f) => f.status !== "verified") ?? []) await auth().mfa.unenroll({ factorId: factor.id });
+  const { data, error } = await auth().mfa.enroll({ factorType: "totp", friendlyName: "Authenticator app", issuer: "Place Compass" });
+  if (error) throw error;
+  return { id: data.id, picture: data.totp.qr_code, secret: data.totp.secret };
+}
+
+export async function checkAuthenticator(code: string, id?: string): Promise<CodeProblem | undefined> {
+  const factorId = id ?? (await auth().mfa.listFactors()).data?.totp.find((factor) => factor.status === "verified")?.id;
+  if (!factorId) return "failed";
+  const { error } = await auth().mfa.challengeAndVerify({ factorId, code });
+  return error ? (error.status === 429 ? "wait" : error.code === "mfa_verification_failed" ? "code" : "failed") : undefined;
 }
 
 const subscribe = (listener: () => void) => {

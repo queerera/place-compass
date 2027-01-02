@@ -37,7 +37,7 @@ const giveAnswers = (page: Page) =>
 test("real places start without answers", async ({ page }) => {
   await page.goto("/places/flynn");
   await expect(page.getByText("No answers yet")).toBeVisible();
-  await expect(page.getByText("Not verified yet")).toBeVisible();
+  await expect(page.getByText("Not checked yet")).toBeVisible();
   await expect(page.getByText(/not answered yet/)).toHaveCount(7);
 });
 
@@ -161,7 +161,7 @@ const tap = async (page: Page, question: string, times: number, answer: string) 
   await expect(button).toHaveText(`${question}: ${answer}`);
 };
 
-test("a place already here gets answers with a date last verified", async ({ page }) => {
+test("a place already here gets answers with a date last checked", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-30T15:00:00Z"));
   await page.goto("/add?place=honey-road");
   await expect(page.locator(".question .answer-button")).toHaveCount(55);
@@ -183,16 +183,16 @@ test("a place already here gets answers with a date last verified", async ({ pag
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "Thank you" })).toBeFocused();
   await page.getByRole("link", { name: "See Honey Road" }).click();
-  await expect(page.getByText("Last verified December 20, 2026")).toBeVisible();
+  await expect(page.getByText("Last checked December 20, 2026")).toBeVisible();
   await expect(page.getByText("2 of 56 questions answered")).toBeVisible();
-  // A later change moves only that answer's date, and answers can be re-verified.
+  // A later change moves only that answer's date, and answers can be re-checked.
   await page.getByRole("link", { name: "Update answers or photos" }).click();
   await tap(page, "Step-Free Entrance", 1, "No");
   await page.getByRole("button", { name: "Save changes" }).click();
   await page.getByRole("link", { name: "See Honey Road" }).click();
-  await expect(page.getByText("Last verified December 30, 2026")).toBeVisible();
+  await expect(page.getByText("Last checked December 30, 2026")).toBeVisible();
   await page.getByRole("button", { name: "About Accessible Indoor Restroom" }).click();
-  await expect(page.getByText("Last verified December 20, 2026")).toBeVisible();
+  await expect(page.getByText("Last checked December 20, 2026")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByText("What the icons mean").click();
   await expect(page.getByText("Varies: It depends on the day")).toBeVisible();
@@ -423,7 +423,7 @@ test("OpenStreetMap facts have their own box and never count as answers", async 
   await expect(box.getByText("“One low step at the front”")).toBeVisible();
   await expect(page.locator(".hero-empty img")).toHaveAttribute("src", /-sometimes-restroom-unchecked\.svg$/);
   await expect(page.getByText("No answers yet")).toBeVisible();
-  await expect(page.getByText("Not verified yet")).toBeVisible();
+  await expect(page.getByText("Not checked yet")).toBeVisible();
   await noViolations(page);
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

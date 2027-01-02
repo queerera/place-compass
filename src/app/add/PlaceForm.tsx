@@ -16,6 +16,7 @@ import { findShared, lastSpot, useSearch } from "@/lib/listed";
 import { reasonOf, useAccount } from "@/lib/account";
 import { webLink } from "@/lib/parse";
 import { sharePlace, SHARE_PROBLEMS } from "@/lib/share";
+import { sendPhoto, takeBackPhoto } from "@/lib/sharedPhotos";
 import { savePlace, withPlaces } from "@/lib/store";
 
 type Draft = Omit<OwnPlace, "id" | "lon" | "lat"> & { spot?: Spot };
@@ -41,11 +42,12 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
   const [checked, setChecked] = useState(today);
   const [recheck, setRecheck] = useState(false);
   const [newPhotos, setNewPhotos] = useState<Photo[]>();
+  const [sharePhotos, setSharePhotos] = useState(false);
   const [certified, setCertified] = useState(false);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [failed, setFailed] = useState("");
   const [savedId, setSavedId] = useState<string>();
-  const [outcome, setOutcome] = useState<{ shared?: boolean; problem?: string; staysShared?: boolean }>({});
+  const [outcome, setOutcome] = useState<{ shared?: boolean; problem?: string; staysShared?: boolean; waits?: "place" | "note"; sent?: number; unsent?: boolean }>({});
   const [saving, setSaving] = useState(false);
   const dirty = useRef(false);
   const summary = useRef<HTMLDivElement>(null);
@@ -53,7 +55,8 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
 
   const stored = usePhotos(place?.id);
   const photos = newPhotos ?? stored ?? [];
-  const mustCertify = !place || newPhotos !== undefined;
+  const unsent = photos.filter((p) => !p.sent);
+  const mustCertify = !place || newPhotos !== undefined || sharePhotos;
   const set = (change: Partial<Draft>) => {
     dirty.current = true;
     setDraft((now) => ({ ...now, ...change }));
@@ -128,6 +131,25 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
     return found;
   };
 
+  /** Send the photos for review, and take back the ones that were removed here. */
+  const settlePhotos = async (id: string) => {
+    let problem = false;
+    for (const gone of stored?.filter((p) => p.sent && !photos.some((other) => other.id === p.id)) ?? []) await takeBackPhoto(gone.sent!).catch(() => { problem = true; });
+    if (!sharePhotos) return { unsent: problem };
+    const list = photos.map((p) => ({ ...p, alt: p.alt.trim(), credit: p.credit.trim() }));
+    let sent = 0;
+    for (const photo of list.filter((p) => !p.sent)) {
+      try {
+        photo.sent = await sendPhoto(id, photo);
+        sent++;
+      } catch {
+        problem = true;
+      }
+    }
+    await savePhotos(id, list).catch(() => {});
+    return { sent, unsent: problem };
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
@@ -165,7 +187,8 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
     try {
       const sharedId = await sharePlace(id, check, own, cleared);
       const now = findShared(sharedId);
-      setOutcome({ shared: true, staysShared: cleared.some((key) => (key === "notes" ? now?.notes : key === CAPACITY ? now?.capacity : now?.answers[key]) !== undefined) });
+      const pictures = await settlePhotos(sharedId);
+      setOutcome({ shared: true, ...pictures, waits: now?.waiting ? "place" : check.notes && now?.notes !== check.notes ? "note" : undefined, staysShared: cleared.some((key) => (key === "notes" ? now?.notes : key === CAPACITY ? now?.capacity : now?.answers[key]) !== undefined) });
       setSavedId(sharedId);
     } catch (error) {
       setOutcome({ problem: SHARE_PROBLEMS[reasonOf(error)] });
@@ -178,11 +201,15 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
     return (
       <div className="page">
         <h1 ref={thanks} tabIndex={-1}>Thank you</h1>
-        {outcome.shared ? <p>What you added about {name} is now shared with everyone. Your name isn’t shown with it.</p>
+        {outcome.waits === "place" ? <p>What you added about {name} is sent. Someone on our team looks at each person’s first place, and then everyone can see it. Your name isn’t shown with it.</p>
+          : outcome.shared ? <p>What you added about {name} is now shared with everyone. Your name isn’t shown with it.</p>
           : outcome.problem ? <p>{name} is saved on this device, but it isn’t shared yet. {outcome.problem} You can share it later from your profile.</p>
           : <p>{name} is saved on this device. Sign in to share it with everyone.</p>}
         {outcome.staysShared && <p>An answer you cleared still shows, because someone else gave it too.</p>}
-        {outcome.shared && photos.length > 0 && <p>Photos can’t be shared yet. Yours stay on this device.</p>}
+        {outcome.waits === "note" && <p>Your note shows after someone on our team has looked at it. We do that for each person’s first note.</p>}
+        {Boolean(outcome.sent) && <p>{outcome.sent === 1 ? "Your photo is" : `Your ${outcome.sent} photos are`} sent. {outcome.sent === 1 ? "It shows" : "They show"} after someone on our team has looked at {outcome.sent === 1 ? "it" : "them"}.</p>}
+        {outcome.unsent && <p>Not all photo changes reached us. Your photos are still on this device, so you can try again from this place’s form.</p>}
+        {outcome.shared && !outcome.sent && !outcome.unsent && unsent.length > 0 && <p>Your photos stay on this device.</p>}
         <div className="button-row">
           {!outcome.shared && !outcome.problem && <Link href="/sign-in" className="button">Sign in to share</Link>}
           <Link href={`/places/${savedId}`} className={`button${outcome.shared || outcome.problem ? "" : " secondary"}`}>See {name}</Link>
@@ -348,7 +375,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
                           <span className="sr-only">{value === "not_set" ? "not set" : ANSWER_LABELS[value]}</span>
                         </button>
                       )}
-                      <Tip label={label}>{help}{place?.dates[key] && <><br /><strong>Last verified {showDay(place.dates[key])}</strong></>}</Tip>
+                      <Tip label={label}>{help}{place?.dates[key] && <><br /><strong>Last checked {showDay(place.dates[key])}</strong></>}</Tip>
                       {error(key)}
                     </li>
                   );
@@ -364,7 +391,7 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
       </section>
       <div className="field">
         <label htmlFor="checked">When did you check this?</label>
-        <p id="checked-hint" className="quiet">This becomes the “last verified” date for the answers you add or change.</p>
+        <p id="checked-hint" className="quiet">This becomes the “last checked” date for the answers you add or change.</p>
         <input {...field("checked", true)} type="date" max={today()} value={checked} onChange={(e) => setChecked(e.target.value)} />
         {error("checked")}
       </div>
@@ -373,6 +400,12 @@ export function PlaceForm({ place, places }: { place?: Place; places: Place[] })
       )}
 
       <PhotoPicker photos={photos} onChange={setPhotos} field={field} error={error} />
+      {account.status === "in" && unsent.length > 0 && (
+        <>
+          <label className="tick"><input type="checkbox" checked={sharePhotos} onChange={(e) => setSharePhotos(e.target.checked)} />Share {unsent.length === 1 ? "this photo" : "these photos"} with everyone</label>
+          <p className="quiet">Someone on our team looks at every photo first. Without the tick, photos stay on this device.</p>
+        </>
+      )}
 
       {mustCertify && (
         <>
@@ -466,7 +499,7 @@ function PhotoPicker({ photos, onChange, field, error }: {
   return (
     <section className="field" aria-labelledby="photos-title">
       <h2 id="photos-title">Photos</h2>
-      <p id="photos-hint">Up to {MAX_PHOTOS}. Entrances, ramps, doorways and restrooms help most. Please leave out people’s faces. For now, photos stay on this device.</p>
+      <p id="photos-hint">Up to {MAX_PHOTOS}. Entrances, ramps, doorways and restrooms help most. Please leave out people’s faces. Photos stay on this device unless you choose to share them.</p>
       {photos.length > 0 && (
         <ul className="plain photo-list">
           {photos.map((photo, i) => (
@@ -477,7 +510,8 @@ function PhotoPicker({ photos, onChange, field, error }: {
                 <input {...field(`alt-${photo.id}`)} value={photo.alt} maxLength={300} autoComplete="off" placeholder="Front door with a ramp on the left" onChange={(e) => edit(photo.id, { alt: e.target.value })} />
                 {error(`alt-${photo.id}`)}
                 <label htmlFor={`credit-${photo.id}`}>Photo credit</label>
-                <input id={`credit-${photo.id}`} value={photo.credit} maxLength={100} autoComplete="off" onChange={(e) => edit(photo.id, { credit: e.target.value })} />
+                <input id={`credit-${photo.id}`} value={photo.credit} maxLength={80} autoComplete="off" onChange={(e) => edit(photo.id, { credit: e.target.value })} />
+                {photo.sent && <p className="quiet">You shared this photo. Removing it here takes it back. To change its description, remove it and add it again.</p>}
                 <button type="button" className="text-button" onClick={() => { onChange(photos.filter((p) => p.id !== photo.id)); setMessage(`Photo ${i + 1} removed.`); document.getElementById("photos")?.focus(); }}>Remove photo {i + 1}</button>
               </div>
             </li>

@@ -207,8 +207,9 @@ create function public.may_see_photo(file text) returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (select from public.photos p join public.places s on s.id = p.place_id where p.id::text || '.jpg' = file and (
-    (p.shown and s.shown) or (p.member_id = auth.uid() and p.hidden_by is null)
-    or exists (select from public.staff a join public.members m on m.id = a.member_id where a.member_id = auth.uid() and a.role = 'admin' and not m.blocked and (select auth.jwt()) ->> 'aal' = 'aal2')))
+    (p.shown and s.shown) or (p.member_id = auth.uid() and p.hidden_by is null)))
+    -- Also files whose record is gone, because storage only removes what it can show.
+    or exists (select from public.staff a join public.members m on m.id = a.member_id where a.member_id = auth.uid() and a.role = 'admin' and not m.blocked and (select auth.jwt()) ->> 'aal' = 'aal2')
 $$;
 
 -- A file can be removed by the person who added it, and by an admin once it is hidden or its record is gone.

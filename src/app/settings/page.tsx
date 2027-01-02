@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useAllPhotos } from "@/lib/photos";
 import { CONTACT, PAGES } from "@/lib/pages";
-import { deleteAccount, signOut, useAccount } from "@/lib/account";
+import { deleteAccount, Refused, signOut, useAccount } from "@/lib/account";
 import { clearDevice, DIRECTIONS, setPrefs, TEXT_SIZES, useDevice, type Prefs } from "@/lib/store";
 
 const STARTS = [{ value: "map", label: "Map" }, { value: "list", label: "List" }] as const;
@@ -72,8 +72,8 @@ function YourAccount() {
       await deleteAccount();
       setAsking(false);
       setMessage("Your account was deleted.");
-    } catch {
-      setMessage("Your account couldn’t be deleted. Please try again.");
+    } catch (error) {
+      setMessage(error instanceof Refused && error.said === "last_admin" ? "You are the only admin. Make someone else an admin first." : "Your account couldn’t be deleted. Please try again.");
     }
   };
   return (
@@ -82,7 +82,7 @@ function YourAccount() {
       {status === "in" && <p>Signed in as <strong className="email">{email}</strong>. Only you can see this.</p>}
       {status === "in" && (asking ? (
         <div className="panel" role="group" aria-label="Confirm deleting the account">
-          <p>Delete your account? Your email address is erased from our accounts. The answers and places you shared stay on the map, with nothing linking them to you. This can’t be undone.</p>
+          <p>Delete your account? Your email address is erased from our accounts. The answers, places and photos you shared stay on the map, and nothing shows they came from you. For 90 days our team can still see that they came from one deleted account, to undo misuse. This can’t be undone.</p>
           <div className="button-row">
             <button type="button" className="button" onClick={remove}>Delete my account</button>
             <button type="button" className="button secondary" autoFocus onClick={() => setAsking(false)}>Keep it</button>
@@ -133,7 +133,7 @@ function YourData() {
 
   return (
     <>
-      <p>Your name, photos, needs, saved places and settings stay on this device. {account.status === "in" ? "The answers and places you add are shared with everyone." : "So does everything you add, until you sign in and share it."}</p>
+      <p>Your name, needs, saved places and settings stay on this device, and so do photos you don’t choose to share. {account.status === "in" ? "The answers and places you add are shared with everyone." : "So does everything you add, until you sign in and share it."}</p>
       {asking ? (
         <div className="panel" role="group" aria-label="Confirm clearing">
           <p>Clear your profile, unshared answers and places, photos, needs, saved places and settings from this device{account.status === "in" && ", and sign out"}? This can’t be undone. What you shared stays on the map.</p>

@@ -41,7 +41,7 @@ export function PlaceCard({ place, sharing, onSelect, onClose }: { place: Place;
       {hasAnswers(place) ? (
         <>
           <ul className="plain">{CARD_QUESTIONS.map((q) => <AnswerRow key={q.key} label={q.label} value={place.answers[q.key]} />)}</ul>
-          <p className="quiet">{answerSummary(place)}{verified && `. Last verified ${showDay(verified)}.`}</p>
+          <p className="quiet">{answerSummary(place)}{verified && `. Last checked ${showDay(verified)}.`}</p>
         </>
       ) : <p>No answers yet. <Link href={`/add?place=${place.id}`} className="tap">Add the first ones</Link></p>}
       {osm && (

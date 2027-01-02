@@ -11,6 +11,8 @@ export interface Photo {
   /** Description for people who can't see the photo. */
   alt: string;
   credit: string;
+  /** The id it got when it was sent for review. */
+  sent?: string;
 }
 
 export const MAX_PHOTOS = 3;

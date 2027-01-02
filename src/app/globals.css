@@ -366,3 +366,61 @@ details[open] > summary > .icon:last-child { transform: rotate(180deg); }
 .report legend { padding: 0; font-weight: 700; }
 .email { overflow-wrap: anywhere; }
 .button[aria-disabled="true"] { opacity: 1; background: #fff; border: 2px dashed var(--slate); color: var(--slate); cursor: default; }
+
+/* The admin area */
+.admin { max-width: 62rem; margin: 0 auto; }
+.admin-nav { padding: .75rem 1rem 0; }
+.admin-nav ul { display: flex; flex-wrap: wrap; gap: .4rem; }
+.admin-nav a { min-height: 44px; display: flex; align-items: center; padding: 0 .9rem; border: 1px solid var(--line); border-radius: 12px; font-weight: 700; text-decoration: none; }
+.admin-nav a:hover { background: var(--mist); }
+.admin-nav a[aria-current] { background: var(--pine); border-color: var(--pine); color: #fff; }
+.admin-page { width: 100%; }
+.said { position: sticky; top: .5rem; z-index: 6; padding: .8rem 1rem; background: var(--ink); border-radius: 12px; color: #fff; font-weight: 700; }
+.said[data-empty] { position: absolute; padding: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tabs button { min-height: 44px; padding: 0 1rem; background: #fff; border: 2px solid var(--slate); border-radius: 22px; font-weight: 700; }
+.tabs [aria-pressed="true"] { background: var(--pale); border-color: var(--pine); color: var(--deep); }
+.items { display: flex; flex-direction: column; gap: .9rem; }
+.item { display: flex; flex-direction: column; gap: .6rem; padding: 1rem; border: 1px solid var(--line); border-radius: 16px; }
+.page .item :is(h2, h3), .page .act h3 { margin: 0; font-size: 1.1875rem; }
+.lines > li { display: flex; flex-direction: column; gap: .35rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+.button-row.start .button { flex: 0 1 auto; }
+.button-row.start > form { flex: 1 1 100%; }
+.button.danger { border-color: #a3123a; color: #a3123a; }
+.button.danger:not(.secondary) { background: #a3123a; color: #fff; }
+.act { gap: .9rem; border: 1px solid var(--line); }
+.act .error:empty { display: none; }
+.act fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.act legend { margin-bottom: .5rem; padding: 0; font-weight: 700; }
+.act .option, .act .picker .map-box { background: #fff; }
+.plain-weight { font-weight: 400; }
+.tap-link { display: inline-flex; align-items: center; min-height: 32px; font-weight: 700; }
+.value { display: inline-flex; align-items: center; gap: .45rem; }
+.facts div { display: flex; flex-wrap: wrap; gap: 0 1rem; padding: .3rem 0; }
+.facts dt { width: 6.5rem; font-weight: 700; }
+.todo .count { flex: none; min-width: 3rem; padding: .2rem .6rem; border-radius: 1rem; background: var(--pine); color: #fff; text-align: center; }
+.todo .count.none { background: var(--mist); color: var(--slate); }
+.todo a { text-decoration: none; }
+.pick { width: 100%; min-height: 52px; padding: .5rem .25rem; background: transparent; border: 0; border-bottom: 1px solid var(--line); text-align: left; }
+.pick:hover { background: var(--mist); }
+.review-photo { height: clamp(14rem, 50vw, 24rem); overflow: hidden; background: var(--mist); border-radius: 14px; }
+.review-photo .photo { object-fit: contain; }
+.qr { background: #fff; }
+.secret { overflow-wrap: anywhere; font-size: 1.25rem; }
+@media (min-width: 60rem) {
+  .admin { display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: start; gap: 1rem; }
+  .admin-nav { position: sticky; top: 0; padding-top: 1.25rem; }
+  .admin-nav ul { flex-direction: column; flex-wrap: nowrap; }
+  .admin-nav a { border-color: transparent; }
+}
+
+/* Verified answers and shared photos */
+.verified { display: inline-flex; align-items: center; gap: .2rem; margin-left: .5rem; padding: 0 .5rem; background: var(--pale); border-radius: 1rem; color: var(--deep); font-size: .9375rem; font-weight: 700; white-space: nowrap; }
+.from-list { display: block; color: var(--slate); font-size: .9375rem; }
+.photo-missing { padding: 1rem; }
+.bullets { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: .4rem; }
+.act-form { display: flex; flex-direction: column; gap: 1rem; }
+.place-form .option input[type="radio"] { flex: none; width: 26px; min-height: 26px; padding: 0; }
+.item h2 .quiet { display: block; font-size: 1.0625rem; font-weight: 400; }
+.lines > li > .button { align-self: flex-start; }
+.value { vertical-align: middle; }

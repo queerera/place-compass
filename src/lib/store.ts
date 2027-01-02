@@ -229,7 +229,13 @@ export function useKnown() {
       const other = others.get(place.id);
       if (!other) return place;
       others.delete(place.id);
-      return { ...place, ...mergeChecks(place, other), own: place.own ?? other.own };
+      const merged = mergeChecks(place, other);
+      // A mark on the shared answer says nothing about a different one on this device.
+      const same = (key: string) => (key === CAPACITY ? merged.capacity === other.capacity : merged.answers[key] === other.answers[key]);
+      return {
+        ...place, ...merged, own: place.own ?? other.own, photos: other.photos, goneOn: other.goneOn, waiting: other.waiting,
+        verified: Object.fromEntries(Object.entries(other.verified ?? {}).filter(([key]) => same(key))), imported: other.imported?.filter(same),
+      };
     });
     return [...here, ...others.values()];
   }, [device.places, shared.places]);
@@ -247,11 +253,13 @@ export function withPlaces(first: Place[], ...others: Place[][]): Place[] {
 export function usePlace(id: string) {
   const known = useKnown();
   const here = known.places.find((p) => p.id === id);
-  const listed = useListedPlace(here ? undefined : id);
-  const status = here ? "ready" : SHARED_ID.test(id) ? known.shared : listed.status;
+  // A place that a member added comes with the shared ones, unless it has closed.
+  const first = SHARED_ID.test(id) && known.shared !== "ready";
+  const listed = useListedPlace(here || first ? undefined : id);
+  const status = here ? "ready" : first ? known.shared : listed.status;
   return { ...known, place: here ?? listed.place, status };
 }
 
 /** Whether people have added something about a place: answers, notes, photos, or the place itself. */
 export const isEnriched = (place: Place, withPhotos: ReadonlySet<string>) =>
-  Boolean(place.own) || hasAnswers(place) || Boolean(place.notes) || withPhotos.has(place.id);
+  Boolean(place.own) || hasAnswers(place) || Boolean(place.notes) || Boolean(place.photos?.length) || withPhotos.has(place.id);

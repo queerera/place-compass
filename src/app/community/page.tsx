@@ -43,6 +43,7 @@ export default function Page() {
           <p>{restrooms} of {GOAL} answered across New England</p>
         </div>
       </section>
+      <div className="panel"><strong>Know your area well?</strong><p>Local leaders keep the answers in their town right.</p><Link href="/leaders">About local leaders</Link></div>
       <h2>You can help nearby</h2>
       {help.length === 0 ? <p>{status === "failed" ? "The places couldn’t be loaded. Please try again later." : "Loading places…"}</p> : (
         <ul className="plain cards">

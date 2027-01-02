@@ -36,7 +36,7 @@ The lock covers everything this app serves. It does not cover this public reposi
 - `scripts/build-icons.mjs`: draws the browser tab icon, the home screen icons and the share image from the logo. They load without the password, and locked pages answer 200 instead of 401, so shared links show a preview.
 - `src/data/rubric.json`: all 56 questions, copied from the Queer Era rubric. If a question changes there, change it here too.
 - `src/lib/questions.ts`: the five main questions, used for filters and needs. Their keys are part of the rubric.
-- `src/app/add/PlaceForm.tsx`: the form for new places and for updating a place. Each answer keeps the day it was last verified.
+- `src/app/add/PlaceForm.tsx`: the form for new places and for updating a place. Each answer keeps the day it was last checked.
 - `src/lib/photos.ts`: photos, kept in the browser's IndexedDB. Every photo is shrunk and loses its hidden location data.
 - `src/lib/pages.tsx`: the policies and the About page. The policies are drafts that Queer Era must review before launch.
 - `src/data/burlington.json`: 33 places whose names and types were edited by hand. They are ordinary public-map places now; the file corrects them when the list is rebuilt and moves anything kept under their old ids.
@@ -47,7 +47,9 @@ The lock covers everything this app serves. It does not cover this public reposi
 - `src/lib/account.ts`: signing in with an emailed code, through Supabase, and calling the database as that person.
 - `src/lib/share.ts`: shares answers and added places. Everything is kept on the device first, so nothing is lost if sharing fails. Who gave an answer is never public.
 - `src/components/ReportPlace.tsx`: “Report closed or wrong”. Reports wait in the `reports` table for Queer Era.
-- `supabase`: the database. The newest answer to a question is the one shown. To block someone and undo what they shared, run `select private.undo_member('their id')`.
+- `src/app/admin`: the admin area for Queer Era's team and local leaders. `src/lib/admin.ts` calls the database, which decides who may do what. How to set it up is in `supabase/README.md`.
+- `src/lib/sharedPhotos.ts`: photos people choose to share. They wait for review in a private storage bucket.
+- `supabase`: the database. The newest answer to a question is the one shown. Admins block people and undo what they shared at `/admin`.
 - `src/data/skylines.json`: the 27 night skylines on the Community page. Windows are listed from the ground floor up, and light in that order. `src/lib/regions.ts` decides which town shows which one, and which places light it.
 - `src/components/PlaceMap.tsx`: the map, drawn with MapLibre. `mapFile.ts` reads the background map from our own storage, so no other map company learns where people look.
 - `scripts/build_burlington.py`: rebuilds `burlington.json` from Overture Maps.

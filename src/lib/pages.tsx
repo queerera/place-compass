@@ -18,14 +18,15 @@ export const PAGES: InfoPage[] = [
         <h2>How it works</h2>
         <ul>
           <li>People who have been to a place answer up to 56 questions about it. They come from the Queer Era accessibility rubric.</li>
-          <li>Every answer keeps the date it was last verified.</li>
+          <li>Every answer keeps the date it was last checked.</li>
+          <li>“Verified” means that two people agree, or that Queer Era’s team or a local leader confirmed it.</li>
           <li>If nobody has answered a question, we say so. We never guess.</li>
         </ul>
         <h2 id="pins">What the pins mean</h2>
         <PinKey />
         <p>A solid outline means someone here answered. A dashed outline means nobody here has checked, and any facts come from OpenStreetMap. The picture inside shows the kind of place.</p>
         <h2>This is a test version</h2>
-        <p>You can sign in and share answers and places. Photos stay on your device for now, and local leaders come later.</p>
+        <p>You can sign in and share answers, places and photos. Someone on our team looks at every photo, and at each person’s first note and first place, before others see them. <a href="/leaders">Local leaders</a> help look after the answers in their area.</p>
         <h2>Open source</h2>
         <p>The code is public on <a href="https://github.com/queerera/place-compass">GitHub</a>.</p>
         <h2>Contact</h2>
@@ -88,7 +89,7 @@ export const PAGES: InfoPage[] = [
         <ul>
           <li>Your display name and profile photo</li>
           <li>Your needs and saved places</li>
-          <li>Photos you add</li>
+          <li>Photos you add, unless you choose to share them</li>
           <li>Places and answers you add, until you sign in and share them</li>
           <li>Your settings</li>
         </ul>
@@ -99,10 +100,14 @@ export const PAGES: InfoPage[] = [
           <li>Your email address, to send you sign-in codes</li>
           <li>When you joined and last signed in, and which terms you agreed to</li>
           <li>The answers and places you share, with the date you checked and when you sent them</li>
+          <li>Photos you choose to share, with their descriptions</li>
+          <li>Earlier versions of answers you changed or took back, for up to a year</li>
           <li>Reports you send about a place</li>
+          <li>Points for what you share, and what you write if you ask to be a local leader</li>
         </ul>
-        <p>Everyone can see the answers, notes and places you share, with the date they were checked. We never show who shared them, because that could show where someone was. Queer Era’s team can see it, to fix mistakes and stop misuse. We don’t sell any of it.</p>
-        <p>You can delete your account in Settings. That erases your email address from our accounts. What you shared stays on the map, with nothing linking it to you. To have it removed too, write to us before you delete your account.</p>
+        <p>Everyone can see the answers, notes, places and approved photos you share, with the date answers were checked. We never show who shared them, because that could show where someone was. A few admins at Queer Era can see it, to fix mistakes and stop misuse. They can also look up an account’s email address, for example to answer you, and each look is logged. Local leaders review answers, notes and reports in their area, but can’t see who sent them. We don’t sell any of it.</p>
+        <p>You can delete your account in Settings. That erases your email address from our accounts. What you shared stays on the map, including approved photos. For 90 days, admins can still see that it came from one deleted account, so misuse can be undone, but not whose it was. After that, nothing links it together. To have it removed too, write to us before you delete your account.</p>
+        <p>If we block an account for misuse, we keep a scrambled code of its email address, so that address can’t join again. The code can’t be read as an address.</p>
         <p>If you believe a child under 13 has made an account, write to us and we will delete it.</p>
         <h2>Searches and the map</h2>
         <p>The app asks our own database for the places in the part of the map you are looking at, in squares about a kilometer wide. A search sends the words you type and the middle of your map, rounded to about a kilometer. The background map also comes from our storage. We don’t save your searches or connect them to you.</p>
@@ -110,7 +115,7 @@ export const PAGES: InfoPage[] = [
         <h2>Location</h2>
         <p>We ask for your location only when you tap “Use my location”. It sets the pin for the place you are adding, and your live location isn’t saved or sent to us.</p>
         <h2>Photos</h2>
-        <p>Photos are saved as new, smaller copies. That removes hidden details such as where and when they were taken.</p>
+        <p>Photos are saved as new, smaller copies. That removes hidden details such as where and when they were taken. They stay on your device unless you tick the box to share them. Shared photos go to our storage, and nobody but you and our admins can see them until they are approved. You can take a photo back from the place’s form.</p>
         <h2>What our hosting company sees</h2>
         <p>Vercel hosts this app. Like any web host, it receives technical details when you open a page, such as your IP address, your browser and which page you opened. The app has no ads and no tracking tools, and it sets no cookies of its own. If you sign in, your browser’s storage keeps you signed in.</p>
         <h2>Links to other apps</h2>
@@ -191,9 +196,9 @@ export const PAGES: InfoPage[] = [
         <p>Add only photos and words that are yours, or that you have permission to share.</p>
         <h2>If something here is yours</h2>
         <p>Write to {mail} with a link to the page, what belongs to you and how to reach you. We will look into it and remove it if it shouldn’t be here.</p>
-        <p>In this test version, photos stay on the device of the person who added them, so nobody else can see them.</p>
+        <p>We look at every shared photo before it shows, but we can’t always tell whose it is.</p>
       </>
     ),
   },
 ];
-export const UPDATED = "December 30, 2026";
+export const UPDATED = "January 2, 2027";

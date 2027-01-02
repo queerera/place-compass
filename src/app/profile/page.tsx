@@ -10,8 +10,10 @@ import { reasonOf, useAccount } from "@/lib/account";
 import { countAnswers, hasAnswers, lastVerified } from "@/lib/places";
 import { RESTROOM_KEYS } from "@/lib/questions";
 import { RUBRIC } from "@/lib/rubric";
+import { usePoints } from "@/lib/points";
 import { sharePlace, SHARE_PROBLEMS, waitingToShare } from "@/lib/share";
 import { MAX_NAME, mergeChecks, setName, useKnown, useDevice } from "@/lib/store";
+import { Progress } from "../leaders/Leaders";
 import { BadgeCarousel } from "./BadgeCarousel";
 
 export default function Page() {
@@ -47,10 +49,12 @@ export default function Page() {
       </div>
       <Person />
       <Sharing />
+      {activity.role && <Link href="/admin" className="button secondary">{activity.role === "admin" ? "Open admin" : "Open your local leader tools"}</Link>}
       <h2>Your impact</h2>
       <dl className="metrics">
         {metrics.map(({ value, one, many }) => <div key={many}><dt>{value === 1 ? one : many}</dt><dd>{value}</dd></div>)}
       </dl>
+      <YourPoints />
       <BadgeCarousel did={{ restrooms, added: added.length }} />
       <h2>What you’ve checked</h2>
       <ul className="plain topics">
@@ -72,6 +76,19 @@ export default function Page() {
       )}
       {mine.length > 5 && <p>And {mine.length - 5} more.</p>}
     </div>
+  );
+}
+
+function YourPoints() {
+  const { points } = usePoints();
+  if (!points) return null;
+  return (
+    <section aria-labelledby="points-title">
+      <h2 id="points-title">Your points</h2>
+      <p>{points.leads ? `You are the local leader for ${points.leads.area}. Thank you!` : "Points show how much you’ve helped. They also count toward becoming a local leader."}{points.waiting > 0 && ` ${points.waiting} more will count once an answer is verified, or after two weeks.`}</p>
+      <Progress points={points.points} confirmed={points.confirmed} />
+      <p><Link href="/leaders">About points and local leaders</Link></p>
+    </section>
   );
 }
 
@@ -112,7 +129,7 @@ function Sharing() {
       )}
       {account.status === "in" && waiting.length > 0 && (
         <div className="panel">
-          <p>What you added about {count} is only on this device. Share it so everyone can use it? Your name isn’t shown, and photos stay here.</p>
+          <p>What you added about {count} is only on this device. Share it so everyone can use it? Your name isn’t shown. Photos stay here unless you share them from the place’s form.</p>
           <div className="button-row"><button type="button" className="button" aria-disabled={busy} onClick={share}>Share {count}</button></div>
         </div>
       )}
